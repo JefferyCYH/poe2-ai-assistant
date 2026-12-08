@@ -13,7 +13,7 @@ import { UpdateAppError } from "./errors.js";
 
 export { POSIX_LUAJIT_COMMIT, POSIX_LUAUTF8_TAG };
 
-export const PACKAGE_VERSION = "0.1.11" as const;
+export const PACKAGE_VERSION = "0.1.12" as const;
 export const USER_AGENT = `pob4agents2/${PACKAGE_VERSION} (+https://github.com/exilemoulei/pob4agents)`;
 
 export const POBTOOLS_LATEST_URL = "https://github.com/Hsiung-Shao/PobTools-zh/releases/latest";

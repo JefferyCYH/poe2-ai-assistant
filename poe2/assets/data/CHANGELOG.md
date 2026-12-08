@@ -1,5 +1,27 @@
 # Changelog (`pob4agents2` / `pob2`)
 
+## v0.1.12
+
+### 中文
+
+- 菜谱（Cookbook）落地：PoE2 机制条目以单一真源随包内置（`assets/data/mechanics_cookbook.json.gz`，首批 9 条实测范例、整包 12 条），`pob2 knowledge` 直接报出条目总数与 active / needs_reverify / stale / upstream_fixed / retired 分布及证据等级，`diagnose`、`ground` 与 MCP 工具一并接入，机制结论不再只靠模型记忆。
+- 菜谱投稿收紧到 v2 契约：未知字段与原型污染键、占位实体名、`severity=gate` 缺 gate 问题、`advisory` 反而带 gate 问题、机制类条目缺 `https` 证据链接、导流域名等一律拒绝，并对全字段做注入扫描；`pob2 cookbook draft` 在本地校验草稿并生成预填确认链接，MCP `poe2_submit_cookbook` 只在玩家确认后提交，`submitted_via` 由签名令牌决定，公开侧无法伪造成 `mcp_agent`。
+- 新增独立菜谱站点 `@pob4agents/pob2-cookbook`：无登录浏览与投稿，白皮书式排版，中英切换与关键词搜索、分类 / 严重度 / 版本 / 状态筛选在禁用 JS 时仍可用；表单带签名令牌、蜜罐、最小填写时间与限流，`/internal/agent-submissions` 只接受回环地址并拒绝任何代理转发头。
+- craft v2 求解器加固：`ssp_v2` 升级为 29-bit 超图，纳入 Catalysing / Greater Exalt、Abyss Mark 与魔法种子套利，输出决策树并可用 `verify-playbook` / `emulate` 复算；新增 `--open-prefix`、`--open-suffix`、`--magic-seed-buyout`、`--catalyst-refill-cost` 与 `plan-v2 --auto-target`。
+- Boss 系 omen 现在按基底门控（仅武器与首饰，法杖、箭袋排除），`Omen of Catalysing Exaltation` 的品质权重改为 20% 上限之后按每点品质 0.12 分段，与实机模拟器的命中率一致；任何依赖品质的概率都封顶为 `empirical_estimate`，不再当作确定值报。
+- 新增 Solved Exile 的 PoE2 构筑分享链接导入，带重定向与页面脚本扫描加固。
+- 显式 `--engine-ref` 现在跨源真正生效：本地状态记录引擎来源，ref 与来源都匹配才复用缓存；旧版 Runic Ward 计算改为三态探针（快路径 → `CalcDefence.lua` 指纹 → fail-closed 未知），给出明确诊断而不是静默算错。
+
+### English
+
+- Cookbook lands: PoE2 mechanics entries ship inside the package as a single source of truth (`assets/data/mechanics_cookbook.json.gz`, 9 measured exemplars out of 12 entries), `pob2 knowledge` reports the entry count plus active / needs_reverify / stale / upstream_fixed / retired breakdown and evidence tiers, and `diagnose`, `ground` and the MCP tools consume the same entries instead of relying on model memory alone.
+- Submissions are held to the v2 contract: unknown and prototype-pollution keys, placeholder entity names, a `severity=gate` entry without a gate question, an `advisory` entry carrying one, mechanics entries without an `https` evidence link, and guide-farm domains are all rejected, with anti-injection scanning across every field; `pob2 cookbook draft` validates a draft locally and emits a pre-filled confirmation link, and MCP `poe2_submit_cookbook` submits only after the player confirms, with `submitted_via` taken from the signed token so public clients cannot spoof `mcp_agent`.
+- A standalone cookbook site, `@pob4agents/pob2-cookbook`: no-login browsing and submission, editorial white-paper layout, Chinese/English switching, keyword search and category / severity / patch / status filters that still work without JavaScript; the form carries signed one-time tokens, a honeypot, a minimum fill time and rate limits, and `/internal/agent-submissions` accepts loopback peers only and rejects every reverse-proxy forwarding header.
+- The craft v2 solver is hardened: `ssp_v2` becomes a 29-bit hypergraph covering Catalysing / Greater Exalt, Abyss Mark and magic-seed arbitrage, emits a decision tree and can be re-checked with `verify-playbook` / `emulate`; new `--open-prefix`, `--open-suffix`, `--magic-seed-buyout`, `--catalyst-refill-cost` and `plan-v2 --auto-target`.
+- Boss omens are now gated by base type (weapons and jewellery only; sceptres and quivers excluded), and `Omen of Catalysing Exaltation` weight is a piecewise curve of 0.12 per point of quality past the 20% cap, matching the live emulator hit rates; any quality-dependent odds are floored at `empirical_estimate` instead of being reported as certain.
+- New Solved Exile PoE2 build-share import, with hardened redirect and page-script scanning.
+- An explicit `--engine-ref` now really takes effect across sources: the local state records the engine source and the cache is reused only when both ref and source match; legacy Runic Ward calculations go through a three-state probe (fast path → `CalcDefence.lua` fingerprint → fail-closed unknown) and report a clear diagnostic instead of silently mis-computing.
+
 ## v0.1.11
 
 ### 中文

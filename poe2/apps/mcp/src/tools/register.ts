@@ -27,7 +27,7 @@ export const POE2_MCP_TOOL_NAMES = [
 /**
  * Construct a fresh per-request `McpServer` instance bound to `auth` (multi-tenant isolation),
  * attach anti-hallucination server `instructions`, read-only guide resources, and register
- * all 10 strongly-typed `poe2-v0.1.11` tools.
+ * all 10 strongly-typed `poe2-v0.1.12` tools.
  */
 export function createPoe2McpServer(services: McpRuntimeServices, auth: AuthContext): McpServer {
   const server = new McpServer(
