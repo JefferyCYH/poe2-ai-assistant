@@ -17,6 +17,7 @@ This document is the normative contract for the **TypeScript CLI (`apps/cli`)**,
 | `POB2_POE_COOKIE` | Optional **temporary & removable** full Cookie header compatibility alias for `POB2_POESESSID` (`intl`/`tw` only) | Same host whitelist (`www.pathofexile.com` / `pathofexile.tw`), zero-leak, and post-read env-purge rules as `POB2_POESESSID` |
 | `POB2_CN_POESESSID` | Optional CN Trade2 session cookie for long-term tiered CN L1 lookup (`inspect --price --realm cn`, Trade2 L1) | Sent **ONLY** to `https://poe.game.qq.com` (or loopback `POB2_CN_TRADE_BASE_URL`). **NEVER** accepted via CLI argv, **NEVER** logged/printed/returned in JSON, and purged from `process.env` immediately after read |
 | `POB2_CN_TRADE_BASE_URL` | Optional loopback-only (`http://127.0.0.1:<port>`) CN Trade2 base URL for deterministic HTTP 401 -> L0 offline tests | Reject non-loopback overrides when `POB2_CN_POESESSID` is set |
+| `POB2_COOKBOOK_URL` | Optional base URL override for `pob2 cookbook draft` prefill confirmation links | Default `https://cookbook.moulei.win`; accepts `https://` or loopback `http://` only without credentials, query, or hash |
 
 ---
 

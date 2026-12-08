@@ -49,7 +49,7 @@ const COMMAND_GROUPS: ReadonlyArray<{
   },
   {
     title: "Offline Mechanics Grounding & Encyclopedia",
-    names: ["ground", "data", "knowledge"],
+    names: ["ground", "data", "knowledge", "cookbook"],
   },
   {
     title: "Core, Locale & Agent Setup",

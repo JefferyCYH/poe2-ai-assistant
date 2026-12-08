@@ -7,11 +7,16 @@ export interface CliCapture {
   readonly stderr: string;
 }
 
+export interface CaptureCliOptions extends CliRunOptions {
+  readonly stdin?: string | undefined;
+}
+
 /** Run the CLI in-process and collect what it writes. */
 export async function captureCli(
   argv: readonly string[],
-  options: CliRunOptions = {},
+  options: CaptureCliOptions = {},
 ): Promise<CliCapture> {
+  const { stdin, ...runOptions } = options;
   let stdout = "";
   let stderr = "";
   const code = await runCli(
@@ -23,8 +28,9 @@ export async function captureCli(
       stderr: (chunk) => {
         stderr += chunk;
       },
+      ...(stdin !== undefined ? { readStdin: () => stdin } : {}),
     },
-    options,
+    runOptions,
   );
   return { code, stdout, stderr };
 }

@@ -86,7 +86,22 @@ export function parseGlobalArgs(argv: readonly string[]): ParsedGlobalArgs {
     assertAllowedFlag(token);
 
     if (token === "--json") {
+      const next = argv[i + 1];
+      if (
+        rest[0] === "cookbook" &&
+        rest[1] === "draft" &&
+        next !== undefined &&
+        (next === "-" || next.startsWith("@"))
+      ) {
+        rest.push("--input", next);
+        i += 1;
+        continue;
+      }
       json = true;
+      continue;
+    }
+    if (rest[0] === "cookbook" && rest[1] === "draft" && token.startsWith("--json=")) {
+      rest.push("--input", token.slice("--json=".length));
       continue;
     }
     if (token === "--compact") {

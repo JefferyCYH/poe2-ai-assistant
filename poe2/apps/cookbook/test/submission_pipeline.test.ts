@@ -101,12 +101,18 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         _form_token: token,
         website_url: "",
         lang: "zh",
-        mechanicName: "测试未收录暗金机制",
-        gamePatch: "1.0.0",
-        suggestedSeverity: "advisory",
-        misconception: "面板没有计算额外触发伤害",
-        conclusion: "实战中每次暴击都会触发一次额外投射物",
-        reproAndEvidence: "游戏内测试 100 次暴击，附录屏说明。",
+        category: "unique",
+        entity_kind: "unique_item",
+        entity_name_zh: "测试未收录暗金机制",
+        triggers_items: "测试未收录暗金机制",
+        trigger_condition: "仅当装备该暗金且暴击触发额外投射物时出现面板偏差",
+        game_patch: "1.0.0",
+        severity: "advisory",
+        pob_behavior: "PoB2 面板当前完全没有计算该暗金词条提供的额外触发投射物伤害。",
+        actual_behavior: "游戏内实战中每次暴击都会稳定触发一次额外投射物并造成全额伤害。",
+        summary_zh: "该暗金暴击额外投射物在 PoB2 中未建模，实际单体输出高于面板。",
+        evidence_type: "ingame_test",
+        repro_steps: "游戏内测试 100 次暴击并记录木桩总伤，对比未装备时的数据差异。",
         contributor: "流放者小明",
       });
 
@@ -135,7 +141,8 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
       assert.equal(parsed.recordType, "submission");
       assert.equal(parsed.status, "queued_local");
       assert.equal(parsed.bridgeState, "disabled");
-      assert.equal(parsed.mechanicName, "测试未收录暗金机制");
+      assert.equal(parsed.entity_name_zh, "测试未收录暗金机制");
+      assert.equal(parsed.submitted_via, "web_form");
       assert.equal(typeof parsed.clientIpHash, "string");
 
       // Submit via JSON in local-only mode and verify HTTP receipt status matches JSONL status strictly.
@@ -148,12 +155,18 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
           _form_token: token2,
           website_url: "",
           lang: "en",
-          mechanicName: "Unified Local Queue Status Check",
-          gamePatch: "1.0.0",
-          suggestedSeverity: "advisory",
-          misconception: "Status mismatch check misconception",
-          conclusion: "Status mismatch check conclusion",
-          reproAndEvidence: "Status mismatch check evidence",
+          category: "skill",
+          entity_kind: "active_skill",
+          entity_name_en: "Unified Local Queue Status Check",
+          triggers: { skills: ["Unified Local Queue Status Check"] },
+          trigger_condition: "Triggered when testing unified local queue status matching",
+          game_patch: "1.0.0",
+          severity: "advisory",
+          pob_behavior: "Status mismatch check PoB2 behavior description string.",
+          actual_behavior: "Status mismatch check actual in-game behavior description.",
+          summary_zh: "用于验证本地待审队列与 HTTP 回执状态严格一致的测试摘要。",
+          evidence_type: "ingame_test",
+          repro_steps: "Status mismatch check concrete in-game reproduction steps 1 2 3.",
         }),
       });
       assert.equal(jsonRes.status, 202);
@@ -223,12 +236,19 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         body: JSON.stringify({
           _form_token: token,
           website_url: "",
-          mechanicName: "Ping @octocat Mechanic",
-          gamePatch: "1.0.0",
-          suggestedSeverity: "gate",
-          misconception: "Mentions @maintainer, cross-ref #123 and breaks ```fence``` with <tag>.",
-          conclusion: "Verified with @org/team and other/repo#456 safely neutralized.",
-          reproAndEvidence: "Steps:\n```lua\nfoo()\n```\nRef: https://example.com/clip",
+          category: "skill",
+          entity_kind: "active_skill",
+          entity_name_en: "Ping @octocat Mechanic",
+          triggers: { skills: ["Ping @octocat Mechanic", "a`[click](https://evil.example)"] },
+          trigger_condition: "Triggered when testing GitHub mention sanitization in body",
+          game_patch: "1.0.0",
+          severity: "gate",
+          gate_question_zh: "请在优化构筑前确认该机制的实战触发频率与范围？",
+          pob_behavior: "Mentions @maintainer, cross-ref #123 and breaks ```fence``` with <tag>.",
+          actual_behavior: "Verified with @org/team and other/repo#456 safely neutralized in-game.",
+          summary_zh: "用于验证 GitHub Issue 正文对艾特、井号、代码块和尖括号的清洗。",
+          evidence_type: "ingame_test",
+          repro_steps: "Steps:\n```lua\nfoo()\n```\nRef: https://example.com/clip tested 50x.",
           contributor: "@tester",
         }),
       });
@@ -253,7 +273,7 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         assert.deepEqual(ghReq.body.labels, ["cookbook-submission"]);
         const title = String(ghReq.body.title);
         const issueBody = String(ghReq.body.body);
-        assert.equal(title.startsWith("[Cookbook 投稿]"), true);
+        assert.equal(title.startsWith("[Cookbook v2]"), true);
         assert.equal(title.includes("@octocat"), false);
         assert.equal(issueBody.includes("@maintainer"), false);
         assert.equal(issueBody.includes("@org"), false);
@@ -265,6 +285,8 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         assert.equal(issueBody.includes("```"), false);
         assert.equal(issueBody.includes("<tag>"), false);
         assert.equal(issueBody.includes("&lt;tag&gt;"), true);
+        assert.equal(issueBody.includes("[click](https://evil.example)"), false);
+        assert.equal(issueBody.includes("`a'(click)(https://evil.example)`"), true);
       }
 
       // Verify both submission and bridge_update records exist in submissions.jsonl.
@@ -317,12 +339,18 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           _form_token: token,
-          mechanicName: "Hidden URL Test",
-          gamePatch: "1.0.0",
-          suggestedSeverity: "advisory",
-          misconception: "Test misconception",
-          conclusion: "Test conclusion",
-          reproAndEvidence: "Test evidence",
+          category: "skill",
+          entity_kind: "active_skill",
+          entity_name_en: "Hidden URL Test",
+          triggers: { skills: ["Hidden URL Test"] },
+          trigger_condition: "Triggered when exposeIssueUrl is configured to false",
+          game_patch: "1.0.0",
+          severity: "advisory",
+          pob_behavior: "Test PoB2 behavior for hidden issue URL verification.",
+          actual_behavior: "Test actual behavior for hidden issue URL verification.",
+          summary_zh: "隐藏公开工单链接配置生效时只返回投稿编号和工单号。",
+          evidence_type: "ingame_test",
+          repro_steps: "Concrete reproduction steps verifying exposeIssueUrl=false behavior.",
         }),
       });
       assert.equal(res.status, 201);
@@ -373,12 +401,18 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           _form_token: token,
-          mechanicName: "Upstream 500 Resilience",
-          gamePatch: "1.0.0",
-          suggestedSeverity: "advisory",
-          misconception: "Misconception text",
-          conclusion: "Conclusion text",
-          reproAndEvidence: "Evidence text",
+          category: "skill",
+          entity_kind: "active_skill",
+          entity_name_en: "Upstream 500 Resilience",
+          triggers: { skills: ["Upstream 500 Resilience"] },
+          trigger_condition: "Triggered when GitHub API responds with HTTP 500",
+          game_patch: "1.0.0",
+          severity: "advisory",
+          pob_behavior: "Upstream 500 resilience PoB2 behavior description text.",
+          actual_behavior: "Upstream 500 resilience actual behavior description text.",
+          summary_zh: "GitHub 桥接返回 500 时安全降级到本地队列且不泄露密钥。",
+          evidence_type: "ingame_test",
+          repro_steps: "Concrete test steps for GitHub 500 resilience verification.",
         }),
       });
       assert.equal(res.status, 202);
@@ -435,12 +469,19 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           _form_token: token,
-          mechanicName: "Upstream Timeout Resilience",
-          gamePatch: "1.0.0",
-          suggestedSeverity: "gate",
-          misconception: "Timeout test misconception",
-          conclusion: "Timeout test conclusion",
-          reproAndEvidence: "Timeout test evidence",
+          category: "skill",
+          entity_kind: "active_skill",
+          entity_name_en: "Upstream Timeout Resilience",
+          triggers: { skills: ["Upstream Timeout Resilience"] },
+          trigger_condition: "Triggered when GitHub API exceeds timeoutMs budget",
+          game_patch: "1.0.0",
+          severity: "gate",
+          gate_question_zh: "请确认当前是否需要等待上游超时降级到本地队列？",
+          pob_behavior: "Timeout test PoB2 behavior description text for resilience.",
+          actual_behavior: "Timeout test actual behavior description text for resilience.",
+          summary_zh: "GitHub 桥接超时后干净中断并完整保留本地 JSONL 投稿记录。",
+          evidence_type: "ingame_test",
+          repro_steps: "Concrete test steps for GitHub timeout resilience verification.",
         }),
       });
       assert.equal(res.status, 202);
@@ -454,6 +495,11 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
       await hangingGh.close();
       fs.rmSync(slowDataDir, { recursive: true, force: true });
     }
+  });
+
+  it("degrades cleanly to queued_local on GitHub 422 without leaking PAT", async () => {
+    let clockMs = 1_765_550_000_000;
+    const secretPat = "github_pat_DO_NOT_LEAK_ME_99999";
 
     // Case C: GitHub returns HTTP 422 Unprocessable Entity (e.g. missing label or permission error).
     const unprocessableDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "pob2-cookbook-422-"));
@@ -488,12 +534,18 @@ describe("submission persistence & least-privilege GitHub Issue bridge", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           _form_token: token,
-          mechanicName: "Upstream 422 Resilience",
-          gamePatch: "1.0.0",
-          suggestedSeverity: "advisory",
-          misconception: "422 test misconception",
-          conclusion: "422 test conclusion",
-          reproAndEvidence: "422 test evidence",
+          category: "skill",
+          entity_kind: "active_skill",
+          entity_name_en: "Upstream 422 Resilience",
+          triggers: { skills: ["Upstream 422 Resilience"] },
+          trigger_condition: "Triggered when GitHub API rejects with HTTP 422",
+          game_patch: "1.0.0",
+          severity: "advisory",
+          pob_behavior: "422 test PoB2 behavior description text for resilience.",
+          actual_behavior: "422 test actual behavior description text for resilience.",
+          summary_zh: "GitHub 桥接返回 422 时降级到本地待审队列并隐藏令牌。",
+          evidence_type: "ingame_test",
+          repro_steps: "Concrete test steps for GitHub 422 resilience verification.",
         }),
       });
       assert.equal(res.status, 202);

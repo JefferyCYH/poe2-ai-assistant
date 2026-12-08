@@ -104,6 +104,7 @@ pob2 knowledge remember --topic <T> --text <S> (--command <C> | --url <U> | --do
 pob2 knowledge promote <id> --evidence <json|@file>   # Set verified only with engine evidence (command, metric, before/after, rev, statsDigest, patch, treeVersion)
 pob2 knowledge forget <id>
 # Memory is agent notes, never build facts: `ground` and `data` never read it, an unverified entry is never quoted, and an entry whose patch/tree differs from the engine is reported stale. The store is `POB2_MEMORY_DIR`, else `<runtime>/memory/memory.json` (0600).
+pob2 cookbook draft (--draft @<file>|- | --input @<file>|- | --json @<file>|- | --category <c> --entity-kind <k> [--entity-name-en <en>] [--entity-name-zh <zh>] [--trigger-skill <s>]... [--trigger-item <i>]... [--trigger-passive <p>]... [--trigger-all-of <clause>]... --trigger-condition <c> --game-patch <ver> --severity <gate|advisory> [--gate-question-zh <q>] --pob-behavior <p> --actual-behavior <a> --summary-zh <zh> [--summary-en <en>] --evidence-type <t> --repro-steps <r> [--evidence-url <https>] [--contributor <name>])   # Validate a Cookbook v2 submission locally (including overlap check against mechanics_cookbook.json.gz) and generate a bounded `<POB2_COOKBOOK_URL>/submit?prefill=<base64url>` read-only confirmation link (default `https://cookbook.moulei.win`)
 
 # Core, locale & agent setup
 pob2 help [--brief|-b] [command [subcommand]]

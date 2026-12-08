@@ -22,13 +22,18 @@ async function main(): Promise<void> {
   }
 
   const config = loadCookbookServerConfig();
-  const extraSecrets = config.githubToken !== undefined ? [config.githubToken] : [];
+  const extraSecrets: string[] = [];
+  if (config.githubToken !== undefined) extraSecrets.push(config.githubToken);
+  if (config.agentToken !== undefined) extraSecrets.push(config.agentToken);
   const running = await startCookbookServer({
     config,
     onError: (err) => {
       process.stderr.write(
         `[pob2-cookbook] request error: ${formatSafeError(err, extraSecrets)}\n`,
       );
+    },
+    onWarning: (msg) => {
+      process.stderr.write(`${msg}\n`);
     },
   });
 
@@ -57,8 +62,11 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  const envToken = process.env.POB2_COOKBOOK_GITHUB_TOKEN?.trim();
-  const extraSecrets = envToken !== undefined && envToken.length > 0 ? [envToken] : [];
+  const extraSecrets: string[] = [];
+  const envGithub = process.env.POB2_COOKBOOK_GITHUB_TOKEN?.trim();
+  const envAgent = process.env.POB2_COOKBOOK_AGENT_TOKEN?.trim();
+  if (envGithub !== undefined && envGithub.length > 0) extraSecrets.push(envGithub);
+  if (envAgent !== undefined && envAgent.length > 0) extraSecrets.push(envAgent);
   process.stderr.write(`[pob2-cookbook] fatal: ${formatSafeError(err, extraSecrets)}\n`);
   process.exitCode = 1;
 });

@@ -348,7 +348,12 @@ describe("@pob4agents/lua-bridge BridgeClient & Engine Discovery", () => {
         engineDir: tmpRoot,
         runtimeDir: path.join(tmpRoot, "rt"),
         platform: "win32",
-        env: { POB2_POESESSID: "secret_cookie_123", POB2_CN_POESESSID: "cn_secret" },
+        env: {
+          POB2_POESESSID: "secret_cookie_123",
+          POB2_CN_POESESSID: "cn_secret",
+          POB2_COOKBOOK_AGENT_TOKEN: "cookbook_agent_secret_token",
+          POB2_COOKBOOK_INTERNAL_URL: "http://127.0.0.1:38421/internal/agent-submissions",
+        },
       });
       assert.equal(winSpec.backend, "win-lua-host");
       assert.equal(winSpec.args.includes("_lua-host"), true);
@@ -358,6 +363,8 @@ describe("@pob4agents/lua-bridge BridgeClient & Engine Discovery", () => {
       );
       assert.equal(winSpec.env.POB2_POESESSID, undefined);
       assert.equal(winSpec.env.POB2_CN_POESESSID, undefined);
+      assert.equal(winSpec.env.POB2_COOKBOOK_AGENT_TOKEN, undefined);
+      assert.equal(winSpec.env.POB2_COOKBOOK_INTERNAL_URL, undefined);
 
       // POSIX requires pinned <engine>/bin/luajit (never stock PATH luajit)
       assert.throws(

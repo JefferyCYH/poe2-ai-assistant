@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import path from "node:path";
-import { AppError, EXIT_CODES, POB2_ENV_KEYS } from "@pob4agents/core";
+import { AppError, EXIT_CODES, isLoopbackHost, POB2_ENV_KEYS } from "@pob4agents/core";
 import { resolveEngineRoot, resolveRuntimeDir } from "@pob4agents/updater";
 
 export const MCP_HEALTH_SERVICE_NAME = "pob2-mcp" as const;
@@ -39,6 +39,9 @@ export interface McpServerConfig {
   readonly rateLimitOAuthPerMin: number;
   readonly maxDcrClients: number;
   readonly allowDevUnauthenticated: boolean;
+  readonly cookbookInternalUrl: string | undefined;
+  readonly cookbookAgentToken: string | undefined;
+  readonly cookbookTimeoutMs: number;
 }
 
 export interface McpServerConfigOverrides {
@@ -68,6 +71,9 @@ export interface McpServerConfigOverrides {
   readonly rateLimitOAuthPerMin?: number | undefined;
   readonly maxDcrClients?: number | undefined;
   readonly allowDevUnauthenticated?: boolean | undefined;
+  readonly cookbookInternalUrl?: string | undefined;
+  readonly cookbookAgentToken?: string | undefined;
+  readonly cookbookTimeoutMs?: number | undefined;
 }
 
 export const DEFAULT_MCP_HOST = "127.0.0.1" as const;
@@ -86,6 +92,7 @@ export const DEFAULT_MCP_RATE_LIMIT_USER_PER_MIN = 240 as const;
 export const DEFAULT_MCP_RATE_LIMIT_DCR_PER_HOUR = 10 as const;
 export const DEFAULT_MCP_RATE_LIMIT_OAUTH_PER_MIN = 30 as const;
 export const DEFAULT_MCP_MAX_DCR_CLIENTS = 500 as const;
+export const DEFAULT_MCP_COOKBOOK_TIMEOUT_MS = 5_000 as const;
 
 export function parseEnvInt(
   raw: string | undefined,
@@ -188,12 +195,35 @@ export function resolveBoundedInt(
   return parseEnvInt(envRaw, envName, fallback, bounds);
 }
 
-export function isLoopbackHost(host: string): boolean {
-  const low = host
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, "");
-  return low === "127.0.0.1" || low === "localhost" || low === "::1";
+export function normalizeLoopbackCookbookInternalUrl(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw.trim().length === 0) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    throw new AppError(
+      "POE2-INVALID-ARGS",
+      "InvalidArgs",
+      "POB2_COOKBOOK_INTERNAL_URL must be a valid loopback http(s) URL.",
+      { exitCode: EXIT_CODES.INVALID_ARGS },
+    );
+  }
+  if (
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.username.length > 0 ||
+    parsed.password.length > 0 ||
+    !isLoopbackHost(parsed.hostname)
+  ) {
+    throw new AppError(
+      "POE2-INVALID-ARGS",
+      "InvalidArgs",
+      "POB2_COOKBOOK_INTERNAL_URL must use http(s) on a loopback host (127.0.0.1, ::1, or localhost) without credentials.",
+      { exitCode: EXIT_CODES.INVALID_ARGS },
+    );
+  }
+  return parsed.toString();
 }
 
 function normalizeCorsOrigin(raw: string | undefined): string {
@@ -473,6 +503,19 @@ export function loadMcpServerConfig(
     DEFAULT_MCP_MAX_DCR_CLIENTS,
     { min: 1, max: 50_000 },
   );
+  const cookbookTimeoutMs = resolveBoundedInt(
+    overrides.cookbookTimeoutMs,
+    env.POB2_COOKBOOK_TIMEOUT_MS,
+    "POB2_COOKBOOK_TIMEOUT_MS",
+    DEFAULT_MCP_COOKBOOK_TIMEOUT_MS,
+    { min: 50, max: 30_000 },
+  );
+  const cookbookInternalUrl = normalizeLoopbackCookbookInternalUrl(
+    overrides.cookbookInternalUrl ?? env[POB2_ENV_KEYS.COOKBOOK_INTERNAL_URL],
+  );
+  const cookbookAgentToken =
+    nonEmptyEnv(overrides.cookbookAgentToken) ??
+    nonEmptyEnv(env[POB2_ENV_KEYS.COOKBOOK_AGENT_TOKEN]);
 
   return {
     serverName,
@@ -502,5 +545,8 @@ export function loadMcpServerConfig(
     rateLimitOAuthPerMin,
     maxDcrClients,
     allowDevUnauthenticated,
+    cookbookInternalUrl,
+    cookbookAgentToken,
+    cookbookTimeoutMs,
   };
 }

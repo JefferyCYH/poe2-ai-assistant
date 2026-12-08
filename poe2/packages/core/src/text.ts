@@ -234,3 +234,14 @@ export function parseAllocatesLine(line: string): string | null {
   }
   return notable;
 }
+
+/**
+ * Pure isomorphic check for loopback hostnames (`127.0.0.1`, `::1`, `[::1]`, `localhost`).
+ */
+export function isLoopbackHost(host: string): boolean {
+  const low = host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "");
+  return low === "127.0.0.1" || low === "::1" || low === "localhost";
+}

@@ -2,25 +2,22 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { mkdir, open } from "node:fs/promises";
 import path from "node:path";
-import type { ValidatedSubmission } from "../security/submission_schema.js";
+import type { CookbookOverlapWarning } from "@pob4agents/core";
+import type { CookbookSubmissionV2 } from "@pob4agents/schema";
 
 export type SubmissionRecordStatus = "queued_local" | "bridged_github";
 export type SubmissionBridgeState = "disabled" | "bridged" | "fallback";
 
-export interface StoredSubmissionRecord {
+export interface StoredSubmissionRecord extends CookbookSubmissionV2 {
   readonly recordType: "submission";
+  readonly schemaVersion: 2;
   readonly submissionId: string;
   readonly receivedAt: string;
   readonly status: SubmissionRecordStatus;
   readonly bridgeState?: SubmissionBridgeState | undefined;
-  readonly clientIpHash: string;
-  readonly mechanicName: string;
-  readonly gamePatch: string;
-  readonly suggestedSeverity: "gate" | "advisory";
-  readonly misconception: string;
-  readonly conclusion: string;
-  readonly reproAndEvidence: string;
-  readonly contributor?: string | undefined;
+  readonly clientIpHash?: string | undefined;
+  readonly user_id_hash?: string | undefined;
+  readonly overlapWarnings?: readonly CookbookOverlapWarning[] | undefined;
 }
 
 export interface StoredBridgeUpdateRecord {
@@ -49,6 +46,13 @@ export function generateSubmissionId(nowMs: number, entropy?: Buffer): string {
 
 export function hashClientIp(clientIp: string, salt: Buffer): string {
   return createHmac("sha256", salt).update(clientIp, "utf8").digest("hex").slice(0, 16);
+}
+
+export function hashAgentUserId(userId: string, salt: Buffer): string {
+  return createHmac("sha256", salt)
+    .update(`agent-user:${userId}`, "utf8")
+    .digest("hex")
+    .slice(0, 16);
 }
 
 export class LocalSubmissionStore {
@@ -93,25 +97,28 @@ export class LocalSubmissionStore {
     readonly receivedAt: string;
     readonly status: SubmissionRecordStatus;
     readonly bridgeState?: SubmissionBridgeState | undefined;
-    readonly clientIp: string;
-    readonly submission: ValidatedSubmission;
+    readonly clientIp?: string | undefined;
+    readonly agentUserId?: string | undefined;
+    readonly overlapWarnings?: readonly CookbookOverlapWarning[] | undefined;
+    readonly submission: CookbookSubmissionV2;
   }): Promise<StoredSubmissionRecord> {
     const record: StoredSubmissionRecord = {
       recordType: "submission",
+      schemaVersion: 2,
       submissionId: input.submissionId,
       receivedAt: input.receivedAt,
       status: input.status,
       ...(input.bridgeState !== undefined ? { bridgeState: input.bridgeState } : {}),
-      clientIpHash: hashClientIp(input.clientIp, this.ipHashSalt),
-      mechanicName: input.submission.mechanicName,
-      gamePatch: input.submission.gamePatch,
-      suggestedSeverity: input.submission.suggestedSeverity,
-      misconception: input.submission.misconception,
-      conclusion: input.submission.conclusion,
-      reproAndEvidence: input.submission.reproAndEvidence,
-      ...(input.submission.contributor !== undefined
-        ? { contributor: input.submission.contributor }
+      ...(input.clientIp !== undefined
+        ? { clientIpHash: hashClientIp(input.clientIp, this.ipHashSalt) }
         : {}),
+      ...(input.agentUserId !== undefined
+        ? { user_id_hash: hashAgentUserId(input.agentUserId, this.ipHashSalt) }
+        : {}),
+      ...(input.overlapWarnings !== undefined && input.overlapWarnings.length > 0
+        ? { overlapWarnings: input.overlapWarnings }
+        : {}),
+      ...input.submission,
     };
     await this.appendLineDurable(`${JSON.stringify(record)}\n`);
     return record;

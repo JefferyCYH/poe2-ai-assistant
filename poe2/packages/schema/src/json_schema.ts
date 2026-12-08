@@ -5,6 +5,7 @@ import {
   CookbookRuntimeBundleSchema,
   DiagnoseCookbookNoteSchema,
 } from "./cookbook.js";
+import { CookbookSubmissionV2Schema } from "./cookbook_submission.js";
 import {
   CraftInspectBaseOutputSchema,
   CraftOddsOutputSchema,
@@ -130,6 +131,7 @@ export const SCHEMA_REGISTRY = {
   DataManifest: DataManifestSchema,
   CookbookEntryFrontmatter: CookbookEntryFrontmatterSchema,
   CookbookRuntimeBundle: CookbookRuntimeBundleSchema,
+  CookbookSubmissionV2: CookbookSubmissionV2Schema,
   DiagnoseCookbookNote: DiagnoseCookbookNoteSchema,
 } as const;
 

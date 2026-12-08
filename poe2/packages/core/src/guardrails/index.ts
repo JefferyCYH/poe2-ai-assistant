@@ -10,6 +10,11 @@ export {
   type ZhCollisionAdvisory,
 } from "./advisories.js";
 export {
+  COOKBOOK_PREFILL_MAX_CHARS,
+  decodeCookbookPrefill,
+  encodeCookbookPrefill,
+} from "./cookbook_prefill.js";
+export {
   auditCookbookKnowledge,
   type CookbookBuildSignals,
   type CookbookKnowledgeCoverage,
@@ -18,6 +23,14 @@ export {
   matchCookbookForBuild,
   queryCookbookEntries,
 } from "./cookbook_runtime.js";
+export {
+  type CookbookOverlapCandidate,
+  type CookbookOverlapWarning,
+  type CookbookSubmissionErrorCode,
+  hasForbiddenSubmissionControlChars,
+  hasPrototypePollutionKey,
+  validateCookbookSubmissionV2,
+} from "./cookbook_submission.js";
 export {
   type CookbookValidationIssue,
   isCookbookPatchStale,

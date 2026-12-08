@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import type { AuthContext } from "../auth.js";
 import { MCP_SERVER_VERSION } from "../config.js";
 import { registerBuildTools } from "./build_tools.js";
+import { registerCookbookSubmitTool } from "./cookbook_submit_tool.js";
 import { registerCraftAndItemTool } from "./craft_tool.js";
 import { registerGroundTool } from "./ground_tool.js";
 import { MCP_SERVER_INSTRUCTIONS, registerGuideToolAndResources } from "./guide_tool.js";
@@ -20,12 +21,13 @@ export const POE2_MCP_TOOL_NAMES = [
   "poe2_craft_and_item",
   "poe2_trade_and_regex",
   "poe2_get_guide",
+  "poe2_submit_cookbook",
 ] as const;
 
 /**
  * Construct a fresh per-request `McpServer` instance bound to `auth` (multi-tenant isolation),
  * attach anti-hallucination server `instructions`, read-only guide resources, and register
- * all 9 strongly-typed `poe2-v0.1.11` tools.
+ * all 10 strongly-typed `poe2-v0.1.11` tools.
  */
 export function createPoe2McpServer(services: McpRuntimeServices, auth: AuthContext): McpServer {
   const server = new McpServer(
@@ -53,5 +55,6 @@ export function createPoe2McpServer(services: McpRuntimeServices, auth: AuthCont
   registerCraftAndItemTool(server, ctx);
   registerTradeAndRegexTool(server, ctx);
   registerGuideToolAndResources(server, ctx);
+  registerCookbookSubmitTool(server, ctx);
   return server;
 }

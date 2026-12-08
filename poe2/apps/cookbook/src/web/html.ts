@@ -155,6 +155,13 @@ details.entry-details summary { cursor: pointer; color: var(--gold); font-size: 
 }
 .alert-ok { border-color: rgba(126,198,153,0.45); background: var(--ok-bg); }
 .alert-err { border-color: rgba(224,108,117,0.45); background: var(--gate-bg); }
+.alert-warn { border-color: rgba(229,192,123,0.45); background: var(--warn-bg); }
+.field-error-list { margin: 8px 0 0 18px; padding: 0; font-size: 13px; }
+.prefill-grid { display: grid; gap: 10px; margin: 14px 0 18px; }
+.prefill-row { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+.prefill-key { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.prefill-val { font-size: 14px; color: var(--text); word-break: break-word; }
+.readonly-pre { margin: 0; padding: 8px; background: var(--bg); border-radius: 4px; border: 1px solid var(--border); font-size: 13px; white-space: pre-wrap; word-break: break-word; }
 footer.site-footer {
   border-top: 1px solid var(--border);
   padding: 16px 0;

@@ -9,6 +9,7 @@ import { registerRebalanceCommands } from "./builds/rebalance.js";
 import { registerTreeCommands } from "./builds/tree.js";
 import { registerVerifyCommands } from "./builds/verify.js";
 import { registerWhatIfCommands } from "./builds/what_if.js";
+import { registerCookbookCommands } from "./cookbook.js";
 import { registerCoreCommands } from "./core.js";
 import { registerCraftCommands } from "./craft/craft.js";
 import { registerItemCommands } from "./craft/item.js";
@@ -30,6 +31,7 @@ export { registerRebalanceCommands } from "./builds/rebalance.js";
 export { registerTreeCommands } from "./builds/tree.js";
 export { registerVerifyCommands } from "./builds/verify.js";
 export { registerWhatIfCommands } from "./builds/what_if.js";
+export { registerCookbookCommands } from "./cookbook.js";
 export { registerCoreCommands } from "./core.js";
 export { registerCraftCommands } from "./craft/craft.js";
 export { registerItemCommands } from "./craft/item.js";
@@ -66,5 +68,6 @@ export function createDefaultCommandRegistry(): CliCommandRegistry {
   registerTradeCommands(registry);
   registerGroundAndDataCommands(registry);
   registerKnowledgeCommands(registry);
+  registerCookbookCommands(registry);
   return registry;
 }

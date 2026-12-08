@@ -7,24 +7,9 @@ import {
   type CookbookEntryFrontmatter,
   type CookbookSource,
   type CookbookTriggers,
+  isGuideFarmHost,
 } from "@pob4agents/schema";
 import { countCodepoints } from "../io/output_valve.js";
-
-/** Low-quality secondary guide-farm domains that cannot stand alone as cookbook provenance. */
-const COOKBOOK_GUIDE_FARM_DOMAINS: readonly string[] = [
-  "fextralife.com",
-  "mobalytics.gg",
-  "icy-veins.com",
-  "game8.co",
-  "gamerant.com",
-  "thegamer.com",
-  "dexerto.com",
-  "sportskeeda.com",
-  "dualshockers.com",
-  "ign.com",
-  "pcgamer.com",
-  "rockpapershotgun.com",
-] as const;
 
 const AUTHORITATIVE_SOURCE_TYPES: ReadonlySet<CookbookSource["type"]> = new Set([
   "pob2_lua",
@@ -239,12 +224,8 @@ export function isDenylistedCookbookSourceRef(ref: string): boolean {
     if (i > start) {
       const token = cleanRef.slice(start, i);
       const host = extractHostnameLinear(token);
-      if (host !== null) {
-        for (const blocked of COOKBOOK_GUIDE_FARM_DOMAINS) {
-          if (host === blocked || host.endsWith(`.${blocked}`)) {
-            return true;
-          }
-        }
+      if (host !== null && isGuideFarmHost(host)) {
+        return true;
       }
     }
   }

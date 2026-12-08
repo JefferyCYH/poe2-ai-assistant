@@ -8,10 +8,13 @@ const NONCE_HEX_RE = /^[0-9a-f]{24}$/;
 const MAX_FUTURE_SKEW_MS = 5_000;
 const DEFAULT_MAX_TRACKED_NONCES = 10_000;
 
+export type FormTokenMode = "web_form" | "cli_prefill";
+
 const FormTokenPayloadSchema = z
   .object({
     iat: z.number().int().nonnegative(),
     nonce: z.string().regex(NONCE_HEX_RE),
+    mode: z.enum(["web_form", "cli_prefill"]).optional(),
   })
   .strict();
 
@@ -23,6 +26,7 @@ export type FormTokenVerifyResult =
       readonly nonce: string;
       readonly iat: number;
       readonly expiresAt: number;
+      readonly mode: FormTokenMode;
     }
   | {
       readonly ok: false;
@@ -77,10 +81,11 @@ export class FormTokenManager {
     }
   }
 
-  issue(): string {
+  issue(mode: FormTokenMode = "web_form"): string {
     const payload = {
       iat: Math.floor(this.now()),
       nonce: randomBytes(12).toString("hex"),
+      mode,
     };
     const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
     const sigB64 = this.sign(payloadB64).toString("base64url");
@@ -130,7 +135,7 @@ export class FormTokenManager {
     const currentNow = this.now();
     this.prune(currentNow);
 
-    const { iat, nonce } = parsed.data;
+    const { iat, nonce, mode } = parsed.data;
     if (this.consumedNonces.has(nonce)) {
       return { ok: false, reason: "replayed" };
     }
@@ -158,6 +163,7 @@ export class FormTokenManager {
       nonce,
       iat,
       expiresAt: iat + this.tokenTtlMs,
+      mode: mode ?? "web_form",
     };
   }
 

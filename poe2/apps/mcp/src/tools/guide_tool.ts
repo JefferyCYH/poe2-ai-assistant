@@ -20,6 +20,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   "3. Red-Text Two-Stage Gate: When `redTextGate.required=true` or `coreSuspects` is non-empty, STOP before optimization/commit. Present source, verbatim `lines`, and `nativeConfigHints` (existing PoB2 native toggles) and wait for explicit user confirmation. NEVER auto-fill `red_text_ack` or guess `custom_mods`.",
   "4. Non-Destructive Trials: `poe2_what_if` defaults to `commit=false` (dry-run); pass `commit=true` ONLY when saving is explicitly requested. Use `poe2_inspect_build(view='sets')` and `poe2_what_if(action='switch_set')` for multi-set builds.",
   "5. Chinese-First & PoE2 Mechanics: Reply in Chinese for Chinese prompts. Follow PoE2 rules (Spirit pool, Charms, Armour before elemental resist, two-step final conversion, Lineage/global-reservation supports 1-per-build, normal supports stack across groups, no Scouring/Alteration/Homogenising/Recombinator); never assume PoE1 or unreleased patch values. Call `poe2_get_guide` for topic details.",
+  "6. Cookbook Submission: Call `poe2_submit_cookbook` ONLY when PoB2 miscalculates or omits a verified in-game mechanic AND the player explicitly approved the shown structured draft; never fabricate `game_patch` or `repro_steps`.",
 ].join("\n");
 
 /**

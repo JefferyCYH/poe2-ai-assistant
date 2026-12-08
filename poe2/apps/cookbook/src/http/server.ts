@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import { decodeCookbookPrefill } from "@pob4agents/core";
 import { COOKBOOK_SERVICE_NAME, type CookbookServerConfig } from "../config.js";
 import {
   type CookbookCatalog,
@@ -17,7 +18,9 @@ import { renderBrowsePage } from "../web/browse_page.js";
 import { CLIENT_APP_JS } from "../web/client_script.js";
 import { parseUiLang } from "../web/i18n.js";
 import { renderSubmitPage } from "../web/submit_page.js";
+import { renderPrefillConfirmationPage, renderPrefillErrorPage } from "../web/submit_prefill.js";
 import { applySecurityHeaders, sendHtml, sendJson } from "./headers.js";
+import { handleInternalAgentSubmissionPost } from "./internal_agent_handler.js";
 import { handleSubmissionPost, type SubmissionHandlerDeps } from "./submission_handler.js";
 
 export interface CookbookHttpServerOptions {
@@ -25,6 +28,7 @@ export interface CookbookHttpServerOptions {
   readonly now?: (() => number) | undefined;
   readonly githubFetchImpl?: typeof fetch | undefined;
   readonly onError?: ((err: unknown) => void) | undefined;
+  readonly onWarning?: ((message: string) => void) | undefined;
 }
 
 export interface RunningCookbookServer {
@@ -104,6 +108,11 @@ async function dispatchCookbookRequest(
     return;
   }
 
+  if (pathname === "/internal/agent-submissions") {
+    await handleInternalAgentSubmissionPost(req, res, submissionDeps);
+    return;
+  }
+
   const clientIpResolution = resolveClientIpDetailed({
     remoteAddress: req.socket.remoteAddress,
     headers: req.headers,
@@ -172,7 +181,33 @@ async function dispatchCookbookRequest(
       return;
     }
     const lang = parseUiLang(parsedUrl.searchParams.get("lang"));
-    const formToken = formTokens.issue();
+    if (parsedUrl.searchParams.has("prefill")) {
+      const rawPrefill = parsedUrl.searchParams.get("prefill") ?? "";
+      const decoded = decodeCookbookPrefill(rawPrefill, {
+        existingEntries: submissionDeps.existingEntries,
+      });
+      if (!decoded.ok) {
+        const errorHtml = renderPrefillErrorPage({
+          lang,
+          code: decoded.code,
+          fieldErrors: decoded.fieldErrors,
+          formErrors: decoded.formErrors,
+        });
+        sendHtml(res, 400, method === "HEAD" ? "" : errorHtml, { "Cache-Control": "no-store" });
+        return;
+      }
+      const formToken = formTokens.issue("cli_prefill");
+      const confirmHtml = renderPrefillConfirmationPage({
+        lang,
+        formToken,
+        submission: decoded.data,
+        overlapWarnings: decoded.overlapWarnings,
+        rawPrefillParam: rawPrefill,
+      });
+      sendHtml(res, 200, method === "HEAD" ? "" : confirmHtml, { "Cache-Control": "no-store" });
+      return;
+    }
+    const formToken = formTokens.issue("web_form");
     const html = renderSubmitPage({
       lang,
       formToken,
@@ -213,6 +248,8 @@ export function createCookbookRequestHandler(options: CookbookHttpServerOptions)
   const rateLimiter = new SubmissionRateLimiter({
     ipHourlyLimit: config.ipHourlyLimit,
     ipDailyLimit: config.ipDailyLimit,
+    agentHourlyLimit: config.agentHourlyLimit,
+    agentDailyLimit: config.agentDailyLimit,
     globalHourlyLimit: config.globalHourlyLimit,
     postIpHourlyLimit: config.postIpHourlyLimit,
     postGlobalHourlyLimit: config.postGlobalHourlyLimit,
@@ -242,6 +279,7 @@ export function createCookbookRequestHandler(options: CookbookHttpServerOptions)
       rateLimiter,
       localStore,
       githubBridge,
+      existingEntries: catalog.entries.map((entry) => entry.frontmatter),
     },
     loopbackFallbackCount: 0,
   };
@@ -273,6 +311,16 @@ export function createCookbookRequestHandler(options: CookbookHttpServerOptions)
 export async function startCookbookServer(
   options: CookbookHttpServerOptions,
 ): Promise<RunningCookbookServer> {
+  if (options.config.agentToken !== undefined && options.config.trustCfProxy) {
+    const warn =
+      options.onWarning ??
+      ((msg: string) => {
+        process.stderr.write(`${msg}\n`);
+      });
+    warn(
+      "[pob2-cookbook] warning: POB2_COOKBOOK_AGENT_TOKEN and POB2_COOKBOOK_TRUST_CF_PROXY are both enabled; ensure upstream Anubis explicitly DENYs ^/internal/ as the primary edge barrier (Node also rejects proxy-forwarded headers on /internal/agent-submissions).",
+    );
+  }
   const { handler, catalog } = createCookbookRequestHandler(options);
   const server = http.createServer(handler);
   server.requestTimeout = 15_000;

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { echoText, redactSecrets } from "@pob4agents/core";
+import { type CookbookOverlapWarning, echoText, redactSecrets } from "@pob4agents/core";
+import type { CookbookSubmissionV2 } from "@pob4agents/schema";
 import { z } from "zod";
-import {
-  sanitizeMarkdownForGithubIssue,
-  type ValidatedSubmission,
-} from "../security/submission_schema.js";
+import { sanitizeMarkdownForGithubIssue } from "../security/submission_schema.js";
 
 const GITHUB_REPO_RE = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}$/;
 const DEFAULT_GITHUB_API_BASE = "https://api.github.com";
@@ -44,59 +42,156 @@ export function isValidGithubRepoSlug(repo: string): boolean {
   return GITHUB_REPO_RE.test(repo.trim());
 }
 
-export function buildGithubIssueTitle(submission: ValidatedSubmission): string {
-  const cleanName = sanitizeMarkdownForGithubIssue(submission.mechanicName)
+function displayEntityName(submission: CookbookSubmissionV2): string {
+  const parts: string[] = [];
+  if (submission.entity_name_zh !== undefined) {
+    parts.push(submission.entity_name_zh);
+  }
+  if (submission.entity_name_en !== undefined) {
+    parts.push(submission.entity_name_en);
+  }
+  return parts.join(" / ");
+}
+
+export function buildGithubIssueTitle(submission: CookbookSubmissionV2): string {
+  const cleanName = sanitizeMarkdownForGithubIssue(displayEntityName(submission))
     .replaceAll("\n", " ")
     .trim();
-  const cleanPatch = sanitizeMarkdownForGithubIssue(submission.gamePatch)
+  const cleanPatch = sanitizeMarkdownForGithubIssue(submission.game_patch)
     .replaceAll("\n", " ")
     .trim();
-  const rawTitle = `[Cookbook 投稿] ${cleanName} (${cleanPatch})`;
+  const rawTitle = `[Cookbook v2] [${submission.category}] ${cleanName} (${cleanPatch})`;
   return rawTitle.length > 200 ? `${rawTitle.slice(0, 197)}...` : rawTitle;
+}
+
+function sanitizeInlineCodeSpan(raw: string): string {
+  return sanitizeMarkdownForGithubIssue(raw)
+    .replaceAll("`", "'")
+    .replaceAll("\n", " ")
+    .replaceAll("[", "(")
+    .replaceAll("]", ")");
+}
+
+function formatTriggersForIssue(triggers: CookbookSubmissionV2["triggers"]): readonly string[] {
+  const rows: string[] = [];
+  if (triggers.skills !== undefined && triggers.skills.length > 0) {
+    rows.push(
+      `- **Skills**: ${triggers.skills.map((s) => `\`${sanitizeInlineCodeSpan(s)}\``).join(", ")}`,
+    );
+  }
+  if (triggers.items !== undefined && triggers.items.length > 0) {
+    rows.push(
+      `- **Items**: ${triggers.items.map((s) => `\`${sanitizeInlineCodeSpan(s)}\``).join(", ")}`,
+    );
+  }
+  if (triggers.passives !== undefined && triggers.passives.length > 0) {
+    rows.push(
+      `- **Passives**: ${triggers.passives.map((s) => `\`${sanitizeInlineCodeSpan(s)}\``).join(", ")}`,
+    );
+  }
+  if (triggers.all_of !== undefined && triggers.all_of.length > 0) {
+    for (let i = 0; i < triggers.all_of.length; i += 1) {
+      const clause = triggers.all_of[i];
+      if (clause === undefined) continue;
+      rows.push(`- **all_of[${i}]**: \`${sanitizeInlineCodeSpan(JSON.stringify(clause))}\``);
+    }
+  }
+  return rows;
 }
 
 export function buildGithubIssueBody(
   submissionId: string,
   receivedAt: string,
-  submission: ValidatedSubmission,
+  submission: CookbookSubmissionV2,
+  overlapWarnings: readonly CookbookOverlapWarning[] = [],
 ): string {
-  const safeMechanic = sanitizeMarkdownForGithubIssue(submission.mechanicName);
-  const safePatch = sanitizeMarkdownForGithubIssue(submission.gamePatch);
-  const safeMisconception = sanitizeMarkdownForGithubIssue(submission.misconception);
-  const safeConclusion = sanitizeMarkdownForGithubIssue(submission.conclusion);
-  const safeEvidence = sanitizeMarkdownForGithubIssue(submission.reproAndEvidence);
+  const safeEntityEn =
+    submission.entity_name_en !== undefined
+      ? sanitizeMarkdownForGithubIssue(submission.entity_name_en)
+      : "*(omitted)*";
+  const safeEntityZh =
+    submission.entity_name_zh !== undefined
+      ? sanitizeMarkdownForGithubIssue(submission.entity_name_zh)
+      : "*(omitted)*";
+  const safeTriggerCond = sanitizeMarkdownForGithubIssue(submission.trigger_condition);
+  const safePatch = sanitizeMarkdownForGithubIssue(submission.game_patch);
+  const safeGateQ =
+    submission.gate_question_zh !== undefined
+      ? sanitizeMarkdownForGithubIssue(submission.gate_question_zh)
+      : "*(none)*";
+  const safePob = sanitizeMarkdownForGithubIssue(submission.pob_behavior);
+  const safeActual = sanitizeMarkdownForGithubIssue(submission.actual_behavior);
+  const safeSummaryZh = sanitizeMarkdownForGithubIssue(submission.summary_zh);
+  const safeSummaryEn =
+    submission.summary_en !== undefined
+      ? sanitizeMarkdownForGithubIssue(submission.summary_en)
+      : "*(omitted)*";
+  const safeRepro = sanitizeMarkdownForGithubIssue(submission.repro_steps);
+  const safeUrl =
+    submission.evidence_url !== undefined
+      ? sanitizeMarkdownForGithubIssue(submission.evidence_url)
+      : "*(none)*";
   const safeContributor =
     submission.contributor !== undefined
       ? sanitizeMarkdownForGithubIssue(submission.contributor)
       : "Anonymous / 匿名";
-  const severityLabel =
-    submission.suggestedSeverity === "gate"
-      ? "gate（重要：严重误导配装/DPS，需停下确认）"
-      : "advisory（一般：一句话提醒避坑）";
 
-  return [
-    "> Community submission via `pob2-cookbook` web form. Untrusted user input — review, cross-check against PoB2 Lua / empirical evidence, and approve before adding to `poe2/cookbook/entries/`.",
+  const lines: string[] = [
+    "> Structured Cookbook v2 submission (`CookbookSubmissionV2Schema`). Untrusted user/agent input — verify against PoB2 Lua / empirical evidence before merging into `poe2/cookbook/entries/`.",
     "",
     `- **Submission ID**: \`${submissionId}\``,
     `- **Received At (UTC)**: \`${receivedAt}\``,
-    `- **Mechanic / Skill / Unique**: ${safeMechanic}`,
+    `- **Submitted Via**: \`${submission.submitted_via}\``,
+    `- **Category**: \`${submission.category}\``,
+    `- **Entity Kind**: \`${submission.entity_kind}\``,
+    `- **Entity Name (EN)**: ${safeEntityEn}`,
+    `- **Entity Name (ZH)**: ${safeEntityZh}`,
     `- **Game Patch**: \`${safePatch}\``,
-    `- **Suggested Severity**: ${severityLabel}`,
-    `- **Contributor Credit**: ${safeContributor}`,
+    `- **Severity**: \`${submission.severity}\``,
+    `- **Gate Question (ZH)**: ${safeGateQ}`,
+    `- **Evidence Type**: \`${submission.evidence_type}\``,
+    `- **Evidence URL**: ${safeUrl}`,
+    `- **Contributor**: ${safeContributor}`,
     "",
-    "## Common Misconception / PoB2 Panel Discrepancy",
+    "## Triggers",
     "",
-    safeMisconception,
+    ...formatTriggersForIssue(submission.triggers),
     "",
-    "## Empirical Conclusion",
+    "## Trigger Condition",
     "",
-    safeConclusion,
+    safeTriggerCond,
     "",
-    "## Reproduction Steps & Evidence",
+    "## PoB2 Behavior (Misconception / Gap)",
     "",
-    safeEvidence,
+    safePob,
     "",
-  ].join("\n");
+    "## Actual In-Game Behavior",
+    "",
+    safeActual,
+    "",
+    "## Summary (ZH)",
+    "",
+    safeSummaryZh,
+    "",
+    "## Summary (EN)",
+    "",
+    safeSummaryEn,
+    "",
+    "## Reproduction Steps & Measurements",
+    "",
+    safeRepro,
+  ];
+
+  if (overlapWarnings.length > 0) {
+    lines.push("", "## Potential Overlap Warnings", "");
+    for (const w of overlapWarnings) {
+      lines.push(
+        `- \`${sanitizeMarkdownForGithubIssue(w.slug)}\` (verified \`${sanitizeMarkdownForGithubIssue(w.patchVerified)}\`): ${sanitizeMarkdownForGithubIssue(w.reason)}`,
+      );
+    }
+  }
+  lines.push("");
+  return lines.join("\n");
 }
 
 function scrubTokenAndBound(raw: string, token: string): string {
@@ -129,12 +224,23 @@ export class GithubIssueBridge {
   async createSubmissionIssue(input: {
     readonly submissionId: string;
     readonly receivedAt: string;
-    readonly submission: ValidatedSubmission;
+    readonly submission: CookbookSubmissionV2;
+    readonly overlapWarnings?: readonly CookbookOverlapWarning[] | undefined;
+    readonly timeoutMs?: number | undefined;
   }): Promise<GithubBridgeResult> {
     const endpoint = `${this.apiBaseUrl}/repos/${this.repo}/issues`;
+    const effectiveTimeoutMs =
+      input.timeoutMs !== undefined
+        ? Math.max(100, Math.min(this.timeoutMs, Math.trunc(input.timeoutMs)))
+        : this.timeoutMs;
     const payload = {
       title: buildGithubIssueTitle(input.submission),
-      body: buildGithubIssueBody(input.submissionId, input.receivedAt, input.submission),
+      body: buildGithubIssueBody(
+        input.submissionId,
+        input.receivedAt,
+        input.submission,
+        input.overlapWarnings,
+      ),
       labels: [SUBMISSION_LABEL],
     };
 
@@ -149,7 +255,7 @@ export class GithubIssueBridge {
           "User-Agent": "pob2-cookbook",
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(effectiveTimeoutMs),
       });
 
       const responseText = await response.text();

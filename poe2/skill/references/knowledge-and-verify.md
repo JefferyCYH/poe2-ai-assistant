@@ -60,3 +60,20 @@ pob2 craft plan --base "Prismatic Ring" --ilvl 82 --auto-target --slot "Ring 1"
 - `craft omens`：未建模的预兆一定带 `reason`（`waystone-only`、`requires-orb-of-chance`、`requires-essence`、`requires-divine`、`requires-desecration`、`not-modelled`），绝不静默省略。
 - `craft base-price`：只读 `securable` 白装挂单；没 cookie、没挂单、离线、被限流时返回 `status` + `hint`，**不给估价**（估价会污染后续 `--base-cost` 计算）。
 - `plan --auto-target --slot S`：需要已在运行的 daemon（读该槽位的交易权重），把权重最高的过滤项映射回可制作词条，最多取 3 组；没有 daemon 时直接 exit 5，不会用编造的目标算成本。
+
+## 5. `pob2 cookbook draft` —— 实测机制投稿草稿与确认闸门
+
+当玩家在对话中分享一条**经过游戏内实测确认、且 PoB2 算错或未模拟**的机制时，按以下红线整理草稿：
+
+1. **先问后拟、禁擅自提交**：先按 Cookbook v2 固定字段把结构化草稿展示给玩家核对，并询问是否愿意顺手提交；未经玩家明确确认不得生成或提交。
+2. **缺项追问、严禁编造**：若玩家未说明 `game_patch`（如 `0.5.5`/`1.0.0`）、具体游戏实体名或 `repro_steps` 复现方法，只追问补齐缺项，**绝不编造版本号、实测步骤或引用二手攻略站**（`fextralife.com` / `mobalytics.gg` / `icy-veins.com` 会被硬拒收）。
+3. **本地强校验 + 预填确认链接**：
+
+```powershell
+pob2 cookbook draft --draft @draft.json
+pob2 cookbook draft --json @draft.json
+pob2 cookbook draft --category skill --entity-kind active_skill --entity-name-en "Glacial Bolt" ...
+```
+
+- 命令离线校验全部 v2 必填项、反注入规则、二手站黑名单，并对照 `mechanics_cookbook.json.gz` 给出重复/重叠提醒；格式不合直接 `exit 1` 并列出缺项。
+- 校验通过后输出 `<POB2_COOKBOOK_URL>/submit?prefill=<base64url>`（默认 `https://cookbook.moulei.win`）只读预览确认链接，玩家打开核对无误后点击「确认提交」即可入库待审。

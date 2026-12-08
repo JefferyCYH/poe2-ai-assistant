@@ -38,6 +38,7 @@ pob2 compare [REF] | pob2 diff <src> | pob2 ground "<kw>"
 pob2 <items|skills|tree|config|notes|export> [--slot S] [--xml]
 pob2 what-if <equip|tree|skill|config|apply> ... [--apply] # CoW回滚; undo/redo
 pob2 verify <item|tree|gem|config> --expect up|down|flat | pob2 ablate | pob2 knowledge <status|audit|show|remember|promote|forget>
+pob2 cookbook draft (--json @file|- | --category ...) # 实测机制草稿预填链接(先展示待确认/禁编造; 见 knowledge-and-verify.md)
 pob2 item <inspect|db> --slot S | pob2 instill <rank|lookup|bridge> | pob2 rune <rank|inspect> --slot S
 pob2 fix-gaps [--apply] | pob2 spirit [--apply] | pob2 trade <link|recommend> --slot S [--ehp-weight W]
 pob2 tablet <plan|inspect|regex> | pob2 relic plan | pob2 regex waystone --avoid "<词>" | --list # 无需 --target

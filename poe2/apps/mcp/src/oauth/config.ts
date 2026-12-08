@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { AppError, EXIT_CODES } from "@pob4agents/core";
+import { AppError, EXIT_CODES, isLoopbackHost } from "@pob4agents/core";
 import {
   DEFAULT_MCP_MAX_DCR_CLIENTS,
   DEFAULT_MCP_RATE_LIMIT_DCR_PER_HOUR,
   DEFAULT_MCP_RATE_LIMIT_OAUTH_PER_MIN,
-  isLoopbackHost,
   nonEmptyEnv,
   normalizeMcpServerTitle,
   resolveBoundedInt,
