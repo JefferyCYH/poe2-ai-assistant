@@ -175,6 +175,12 @@ export function selectBoneTierForIlvl(
   boneFamily: string,
   rules: CraftVersionRules = CRAFT_VERSION_RULES,
 ): { readonly name: string; readonly minModLevelFloor: number } {
+  if (boneFamily === "Cranium" || boneFamily === "Vertebrae") {
+    return {
+      name: `Preserved ${boneFamily}`,
+      minModLevelFloor: rules.currencyMinModLevelFloors.bone.preserved,
+    };
+  }
   const ancientFloor = rules.currencyMinModLevelFloors.bone.ancient;
   if (ilvl >= ancientFloor) {
     return { name: `Ancient ${boneFamily}`, minModLevelFloor: ancientFloor };

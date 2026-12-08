@@ -15,6 +15,19 @@ const NORM_KEY_RE = /[^a-z0-9]+/g;
 const NUMBER_RE = /[+-]?\d+(?:\.\d+)?/g;
 const MULTI_WS_RE = /\s+/g;
 
+/** Override `confidence` labels are free-form data; only these four map onto `WeightConfidence`. */
+const OVERRIDE_CONFIDENCE: Readonly<Record<string, WeightConfidence>> = {
+  exact_deterministic: "exact_deterministic",
+  verified_community: "verified_community",
+  empirical_estimate: "empirical_estimate",
+  unmeasured: "unmeasured",
+};
+
+function overrideConfidence(raw: string | undefined): WeightConfidence {
+  if (raw === undefined) return "empirical_estimate";
+  return OVERRIDE_CONFIDENCE[raw.trim()] ?? "empirical_estimate";
+}
+
 function replaceParenRanges(text: string): string {
   if (!text.includes("(")) {
     return text;
@@ -259,10 +272,10 @@ export function compileSlugMods(
         const ov = modOverrides[`${slug}:${modId}`];
         if (ov !== undefined) {
           weight = Math.trunc(ov.weight);
-          confidence = "empirical_estimate";
+          confidence = overrideConfidence(ov.confidence);
         } else if (hasMeasured) {
           weight = rawW;
-          confidence = "verified_community";
+          confidence = rawW <= 1 ? "unmeasured" : "verified_community";
         } else {
           weight = rawW > 1 ? rawW : unmeasuredDefaultW;
           confidence = "unmeasured";

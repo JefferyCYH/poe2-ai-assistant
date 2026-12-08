@@ -7,6 +7,7 @@
 import { CraftDataStore } from "../catalog/data_store.js";
 import type { CraftingDataCatalog } from "../catalog/schemas.js";
 import type { Xorshift64Star } from "../prng.js";
+import { catalysingModWeight } from "../rules/catalyst_rules.js";
 import {
   blockedFamiliesOf,
   effectiveTagsOf,
@@ -151,7 +152,8 @@ export class ModPoolEngine implements PoolActionHost {
           state.quality > 0 &&
           mod.modTags.includes(state.catalystTag)
         ) {
-          w = Math.round(w * (1.0 + state.quality / 20.0));
+          // Community/CoE-calibrated scalar (see `rules/catalyst_rules.ts`); unpublished by GGG.
+          w = catalysingModWeight(w, state.quality);
         }
         out.push([mod, w]);
       }

@@ -15,7 +15,9 @@ import type {
   FinisherSpec,
   HumanGateConfig,
   ResolvedGoalSet,
+  SspV2MissBranch,
   SspV2PlaybookStep,
+  SspV2State,
   StepRiskBadge,
 } from "./types.js";
 
@@ -267,6 +269,50 @@ function buildStepBadges(
   return badges;
 }
 
+function collectMissBranches(
+  graph: PrunedHypergraph,
+  policyIdx: Int32Array,
+  otherPairs: readonly (readonly [SspV2State, number])[],
+  isTargetProgress: (ns: SspV2State) => boolean,
+): SspV2MissBranch[] {
+  const byKey = new Map<string, { outcomeStage: string; prob: number; recoveryAction: string }>();
+  for (const [mSt, prob] of otherPairs) {
+    if (prob < 1e-4 || isTargetProgress(mSt)) continue;
+    const mSid = graph.stateIndexByCode.get(encodeV2State(mSt));
+    const mPi = mSid !== undefined ? (policyIdx[mSid] ?? -1) : -1;
+    const mAct = mSid !== undefined && mPi >= 0 ? graph.actionsBySid[mSid]?.[mPi] : undefined;
+    let outcomeStage: string;
+    let recoveryAction: string;
+    if (mSid === graph.freshId || mAct === undefined || mAct.kind === "restart") {
+      outcomeStage =
+        mSid === graph.freshId
+          ? "白底重开"
+          : `${mSt.rarity} ${mSt.nPref}P/${mSt.nSuff}S${mSt.hasDesecrated && mSt.desecratedJunkSide !== null ? "(废亵渎)" : ""}`;
+      recoveryAction = "止损重开（换白底重新起手）";
+    } else {
+      const om = mAct.omens.length > 0 ? ` + ${mAct.omens.join(" + ")}` : "";
+      const descTag = mSt.hasDesecrated && mSt.desecratedJunkSide !== null ? "(废亵渎)" : "";
+      outcomeStage = `${mSt.rarity} ${mSt.nPref}P/${mSt.nSuff}S${descTag}`;
+      recoveryAction = `${mAct.leverName}${om}`;
+    }
+    const key = `${outcomeStage}\0${recoveryAction}`;
+    const prev = byKey.get(key);
+    if (prev !== undefined) {
+      prev.prob += prob;
+    } else {
+      byKey.set(key, { outcomeStage, prob, recoveryAction });
+    }
+  }
+  return [...byKey.values()]
+    .sort((a, b) => b.prob - a.prob)
+    .slice(0, 4)
+    .map((entry) => ({
+      outcomeStage: entry.outcomeStage,
+      probability: roundDecimals(entry.prob, 4),
+      recoveryAction: entry.recoveryAction,
+    }));
+}
+
 export function extractPlaybookSteps(
   graph: PrunedHypergraph,
   policyIdx: Int32Array,
@@ -344,6 +390,7 @@ export function extractPlaybookSteps(
       hasStochasticBranch = true;
     }
 
+    const missBranches = collectMissBranches(graph, policyIdx, otherPairs, isTargetProgress);
     const missPairs = otherPairs.filter(([ns]) => {
       const nSid = graph.stateIndexByCode.get(encodeV2State(ns));
       return nSid !== graph.freshId && !isTargetProgress(ns);
@@ -363,7 +410,7 @@ export function extractPlaybookSteps(
         const om = mAct.omens.length > 0 ? ` + ${mAct.omens.join(" + ")}` : "";
         const mSt = missPair[0];
         const branchTag = `${mSt.rarity} ${mSt.nPref}P/${mSt.nSuff}S`;
-        const extraHint = missPairs.length > 1 ? "；其他失手分支请基于实际产物重新评估" : "";
+        const extraHint = missPairs.length > 1 ? "；其他失手分支见下方决策树" : "";
         onMiss = `抢救(${branchTag}): ${mAct.leverName}${om}${extraHint}`;
       }
     }
@@ -394,6 +441,7 @@ export function extractPlaybookSteps(
       ),
       hitProbability: roundDecimals(stepHitProb, 6),
       onMiss,
+      ...(missBranches.length > 0 ? { missBranches } : {}),
       weightConfidence: act.confidence,
       riskBadges: buildStepBadges(act, gate, baseStockTight && act.kind === "restart"),
     });

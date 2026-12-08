@@ -164,6 +164,7 @@ export { inspectBasePool, inspectItemText } from "./item/inspector.js";
 
 export { ModPoolEngine } from "./pool/engine.js";
 export type { ParsedOmens } from "./pool/math.js";
+export { bossOmenAllowedOnBaseSlug } from "./pool/omen_validation.js";
 export {
   buildOmenCatalog,
   OMEN_UNMODELLED_REASONS,
@@ -180,8 +181,11 @@ export {
   computeMatchedTiersForState,
   computeNextStepOutcomes,
   defaultRarityForLever,
+  exactBossOmenUnveilProb,
   exactThreeChoiceUnveilProb,
+  exactTwoDrawAddProb,
   filterPoolWithFamilyExemption,
+  validateAndParseOmens,
 } from "./pool/outcomes.js";
 export type { TargetQueryInput } from "./pool/target_resolver.js";
 
@@ -219,6 +223,15 @@ export {
   parseGggCxSnapshot,
   parsePoeNinjaExchangePayload,
 } from "./price_book.js";
+export {
+  CATALYSING_EXALT_WEIGHT_PER_QUALITY,
+  CATALYSING_EXALT_WEIGHT_PER_QUALITY_ABOVE_CAP,
+  CATALYSING_QUALITY_BASE_CAP,
+  CATALYST_REFILL_QUALITY,
+  catalysingModWeight,
+  catalysingWeightScalar,
+  DEFAULT_CATALYST_REFILL_COST_EX,
+} from "./rules/catalyst_rules.js";
 export type {
   BoneLevelFloors,
   CraftVersionRules,
@@ -242,9 +255,30 @@ export {
 // ============================================================================
 
 export {
+  type CraftEmulateActionInput,
+  type CraftEmulateHistoryEntry,
+  type CraftEmulateHoverReport,
+  type CraftEmulateSession,
+  type EmulateHoverRemovableMod,
+  emulateApply,
+  emulateDeserialize,
+  emulateHover,
+  emulateSerialize,
+  emulateStart,
+} from "./playbook/emulator.js";
+export {
+  type CraftPlaybookSpec,
+  type CraftPlaybookStepSpec,
+  type CraftPlaybookVerifyReport,
+  type PlaybookLegalityIssue,
+  type PlaybookStepAttribution,
+  verifyCraftPlaybook,
+} from "./playbook/playbook_verifier.js";
+export {
   type ParseJackpotWhitelistOptions,
   parseJackpotWhitelistDoc,
 } from "./ssp_v2/jackpot_whitelist.js";
+export { evaluateMagicSeedComparison, type MagicSeedEvalInput } from "./ssp_v2/magic_seed.js";
 export { CraftSspV2Solver } from "./ssp_v2/ssp_solver.js";
 export { resolveGoalSet } from "./ssp_v2/state_codec.js";
 export {
@@ -255,6 +289,8 @@ export {
   type GoalSetInput,
   type HumanGateConfig,
   type JackpotWhitelistDoc,
+  type MagicSeedComparisonInfo,
+  type SspV2MissBranch,
   type SspV2PlanReport,
   type SspV2ProfileId,
   type SspV2RoutePlan,

@@ -64,11 +64,14 @@ export interface CraftV2OrchestratorInput {
   readonly buyPriceEx?: number | null | undefined;
   readonly fracturedBaseBuyoutEx?: number | null | undefined;
   readonly fracturedTarget?: TargetQueryInput | null | undefined;
+  readonly magicSeedBuyoutEx?: number | null | undefined;
   readonly gateConfig?: Partial<HumanGateConfig> | undefined;
   readonly finisher?: FinisherSpec | null | undefined;
   readonly jackpotWhitelist?: JackpotWhitelistDoc | null | undefined;
   readonly jackpotResaleOverridesEx?: Readonly<Record<string, number>> | null | undefined;
   readonly enableJackpot?: boolean | undefined;
+  /** Ex cost of one 20% Catalyst Quality refill charged on Catalysing Exaltation steps. */
+  readonly catalystRefillCostEx?: number | undefined;
   readonly compareWithV1?: boolean | undefined;
   readonly nSims?: number | undefined;
   readonly seed?: number | undefined;
@@ -166,6 +169,8 @@ function snapshotGoalInput(goalSet: GoalSetInput): GoalSetInput {
           })),
         }
       : {}),
+    ...(goalSet.minOpenPrefixes !== undefined ? { minOpenPrefixes: goalSet.minOpenPrefixes } : {}),
+    ...(goalSet.minOpenSuffixes !== undefined ? { minOpenSuffixes: goalSet.minOpenSuffixes } : {}),
   };
 }
 
@@ -404,11 +409,13 @@ export async function orchestrateCraftV2(
     buyPriceEx,
     fracturedBaseBuyoutEx: input.fracturedBaseBuyoutEx,
     fracturedTarget: input.fracturedTarget,
+    magicSeedBuyoutEx: input.magicSeedBuyoutEx,
     gateConfig: input.gateConfig,
     finisher: input.finisher,
     jackpotWhitelist: input.jackpotWhitelist,
     jackpotResaleOverridesEx: input.jackpotResaleOverridesEx,
     enableJackpot: input.enableJackpot,
+    catalystRefillCostEx: input.catalystRefillCostEx,
     nSims: input.nSims ?? 600,
     seed: input.seed ?? 42,
   });

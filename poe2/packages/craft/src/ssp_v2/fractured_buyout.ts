@@ -23,6 +23,7 @@ import {
   type PolicyEvalOutput,
   solveWithStockEquilibrium,
 } from "./lagrangian_dual.js";
+import { evaluateMagicSeedComparison } from "./magic_seed.js";
 import type { OrderBookPriceModel } from "./orderbook_prices.js";
 import type { FinisherParams } from "./playbook_replay.js";
 import {
@@ -38,6 +39,7 @@ import { craftingStateToV2State, createFreshV2State } from "./state_codec.js";
 import type {
   FracturedComparisonInfo,
   HumanGateConfig,
+  MagicSeedComparisonInfo,
   ResolvedGoalSet,
   SspV2PlanReport,
   SspV2ProfileId,
@@ -294,7 +296,30 @@ function buildAltBuyVsCraftWithoutNormal(
   };
 }
 
-export function buildBuyVsCraftOutcome(args: {
+function solveSubGraphCost(
+  subGraph: PrunedHypergraph,
+  subBaseEx: number,
+  verdictProf: ProfileWeighting,
+  minClicksProf: ProfileWeighting,
+  gate: HumanGateConfig,
+  finisher: FinisherParams,
+): number {
+  const anchor = verdictProf.useLagrangianGate
+    ? solveHypergraphPolicy(subGraph, minClicksProf, finisher, 0, 0, subBaseEx)
+    : undefined;
+  const solved = solveProfileWithOptionalGate(
+    subGraph,
+    verdictProf,
+    gate,
+    finisher,
+    subBaseEx,
+    subBaseEx,
+    anchor,
+  );
+  return solved.solution.moneyValues[subGraph.startId] ?? SSP_INF_COST;
+}
+
+export interface BuildBuyVsCraftArgs {
   readonly engine: ModPoolEngine;
   readonly bEntry: BaseItemEntry;
   readonly ilvl: number;
@@ -316,9 +341,12 @@ export function buildBuyVsCraftOutcome(args: {
   readonly options: SspV2SolveOptions | undefined;
   readonly warnings: string[];
   readonly startV2: SspV2State;
-}): {
+}
+
+export function buildBuyVsCraftOutcome(args: BuildBuyVsCraftArgs): {
   readonly buyPriceEx: number | null;
   readonly fracturedComparison: FracturedComparisonInfo | null;
+  readonly magicSeedComparison: MagicSeedComparisonInfo | null;
   readonly verdict: "craft" | "buy" | "stop_loss_restart";
   readonly buyVsCraft: BuyVsCraftComparison | null;
 } {
@@ -356,7 +384,9 @@ export function buildBuyVsCraftOutcome(args: {
   const fracBuyoutEx = options?.fracturedBaseBuyoutEx ?? null;
   let verdictProf = primaryProf;
   if (jackpotPool.valuationSource === "user_assumption") {
-    const noJpCache = new V2PoolCache(engine, bEntry, ilvl, goalSet, priceModel, noJpPool);
+    const noJpCache = new V2PoolCache(engine, bEntry, ilvl, goalSet, priceModel, noJpPool, {
+      catalystRefillCostEx: options?.catalystRefillCostEx,
+    });
     const noJpGraph = buildBidirectionalHypergraph(
       startV2,
       createFreshV2State(),
@@ -423,6 +453,14 @@ export function buildBuyVsCraftOutcome(args: {
     }
   }
 
+  const noJpCache =
+    noJpPool === jackpotPool
+      ? cache
+      : new V2PoolCache(engine, bEntry, ilvl, goalSet, priceModel, noJpPool, {
+          catalystRefillCostEx: options?.catalystRefillCostEx,
+        });
+  const solveSub = (g: PrunedHypergraph, bEx: number) =>
+    solveSubGraphCost(g, bEx, verdictProf, minClicksProf, gate, finisher);
   const fracturedComparison: FracturedComparisonInfo | null =
     fracBuyoutEx !== null && fracBuyoutEx > 0
       ? evaluateFracturedBuyoutComparison({
@@ -430,35 +468,35 @@ export function buildBuyVsCraftOutcome(args: {
           bEntry,
           ilvl,
           goalSet,
-          cache:
-            noJpPool === jackpotPool
-              ? cache
-              : new V2PoolCache(engine, bEntry, ilvl, goalSet, priceModel, noJpPool),
+          cache: noJpCache,
           priceModel,
           jackpotPool: noJpPool,
           gate,
           fracturedBaseBuyoutEx: fracBuyoutEx,
           fracturedTarget: options?.fracturedTarget,
-          solveCraftCostEx: (fracGraph, fracBaseEx) => {
-            const fracAnchor = verdictProf.useLagrangianGate
-              ? solveHypergraphPolicy(fracGraph, minClicksProf, finisher, 0, 0, fracBaseEx)
-              : undefined;
-            const solved = solveProfileWithOptionalGate(
-              fracGraph,
-              verdictProf,
-              gate,
-              finisher,
-              fracBaseEx,
-              fracBaseEx,
-              fracAnchor,
-            );
-            return solved.solution.moneyValues[fracGraph.startId] ?? SSP_INF_COST;
-          },
+          solveCraftCostEx: solveSub,
           warnings,
         })
       : null;
 
   const freshReachable = Number.isFinite(primaryFreshMoney) && primaryFreshMoney < 1e9;
+  const msBuyout = options?.magicSeedBuyoutEx ?? null;
+  const magicSeedComparison: MagicSeedComparisonInfo | null =
+    msBuyout !== null && msBuyout > 0
+      ? evaluateMagicSeedComparison({
+          engine,
+          bEntry,
+          ilvl,
+          goalSet,
+          cache: noJpCache,
+          gate,
+          magicSeedBuyoutEx: msBuyout,
+          normalTotalExpectedEx: freshReachable ? baseCostEx + primaryFreshMoney : null,
+          solveCraftCostEx: solveSub,
+          warnings,
+        })
+      : null;
+
   const verdict = resolveVerdict(
     buyPriceEx,
     primaryCost,
@@ -488,12 +526,12 @@ export function buildBuyVsCraftOutcome(args: {
       );
     }
   }
-  return { buyPriceEx, fracturedComparison, verdict, buyVsCraft };
+  return { buyPriceEx, fracturedComparison, magicSeedComparison, verdict, buyVsCraft };
 }
 
 export function buildModelNotes(jackpotPool: CompiledJackpotPool): string[] {
   const notes = [
-    "模型期望值说明: 采用 25-bit 有损压缩状态抽象（whittleState + 20% heavyPad 非目标池经验折减，精确追踪任意破裂目标位），不等同于逐词缀全量精确枚举。",
+    "模型期望值说明: 采用 29-bit 有损压缩状态抽象（全局+分侧削切安全位 + 20% heavyPad 非目标池经验折减，精确追踪任意破裂目标位、深渊领主之印与可剥离废亵渎位），不等同于逐词缀全量精确枚举。",
   ];
   if (jackpotPool.valuationSource === "classification_only") {
     notes.push(

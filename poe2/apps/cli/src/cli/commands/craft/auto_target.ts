@@ -10,13 +10,17 @@
  * targets.
  */
 import { AppError, EXIT_CODES, isRecord, readStringOr } from "@pob4agents/core";
-import type { ModPoolEngine } from "@pob4agents/craft";
+import type { FlexibleGoalGroupInput, ModPoolEngine } from "@pob4agents/craft";
 import { callDaemon, readDaemonState } from "../../../daemon/index.js";
 import { resolveTargetSlot } from "../../args.js";
 import type { CliCommandContext } from "../../types.js";
 
 /** At most one prefix and one suffix target, plus one spare: plans stay readable. */
 export const AUTO_TARGET_LIMIT = 3;
+/** V2 can bundle interchangeable resistance stats into a flexible group, so read up to 5 filters. */
+export const AUTO_TARGET_V2_LIMIT = 5;
+
+const FLEX_RESISTANCE_RE = /\b(fire|cold|lightning|chaos)\s+resistance\b/i;
 
 export interface AutoTargetRequest {
   readonly baseName: string;
@@ -24,6 +28,7 @@ export interface AutoTargetRequest {
   readonly slot: string;
   readonly league?: string | undefined;
   readonly target?: string | undefined;
+  readonly limit?: number | undefined;
 }
 
 export interface AutoTargetResult {
@@ -153,6 +158,74 @@ export async function autoTargetForPlan(
   return { wants: resolved.targets, warnings: resolved.warnings };
 }
 
+/**
+ * Smart Flex wrapper for `craft plan-v2 --auto-target`:
+ * Keeps core non-resistance stats in `mustHave` (up to 2) and automatically bundles
+ * interchangeable single-element/chaos resistance filters (>= 2) into a `flexibleGroups`
+ * bucket so the v2 solver exploits multi-resistance hit probability instead of over-paying
+ * for one arbitrary resistance color.
+ */
+export async function autoTargetForPlanV2(
+  ctx: CliCommandContext,
+  engine: ModPoolEngine,
+  input: {
+    readonly enabled: boolean;
+    readonly slot: string | undefined;
+    readonly baseName: string;
+    readonly ilvl: number;
+    readonly league?: string | undefined;
+    readonly target?: string | undefined;
+  },
+): Promise<{
+  readonly wants: readonly string[];
+  readonly flexGroups: readonly FlexibleGoalGroupInput[];
+  readonly warnings: readonly string[];
+}> {
+  if (!input.enabled) {
+    return { wants: [], flexGroups: [], warnings: [] };
+  }
+  const slot = (input.slot ?? "").trim();
+  if (slot.length === 0) {
+    throw new AppError(
+      "POE2-INVALID-ARGS",
+      "InvalidArgs",
+      "craft plan-v2 --auto-target requires --slot <S>: the equipment slot whose trade weights pick the targets.",
+      { exitCode: EXIT_CODES.INVALID_ARGS },
+    );
+  }
+  const resolved = await resolveAutoTargets(ctx, engine, {
+    baseName: input.baseName,
+    ilvl: input.ilvl,
+    slot,
+    limit: AUTO_TARGET_V2_LIMIT,
+    ...(input.league === undefined ? {} : { league: input.league }),
+    ...(input.target === undefined ? {} : { target: input.target }),
+  });
+  const resTargets: string[] = [];
+  const coreTargets: string[] = [];
+  for (const t of resolved.targets) {
+    if (FLEX_RESISTANCE_RE.test(t)) {
+      resTargets.push(t);
+    } else {
+      coreTargets.push(t);
+    }
+  }
+  if (resTargets.length >= 2) {
+    const mustHave = coreTargets.slice(0, 2);
+    const minCount = Math.min(2, resTargets.length - 1);
+    return {
+      wants: mustHave,
+      flexGroups: [{ candidates: resTargets, minCount }],
+      warnings: resolved.warnings,
+    };
+  }
+  return {
+    wants: resolved.targets.slice(0, AUTO_TARGET_LIMIT),
+    flexGroups: [],
+    warnings: resolved.warnings,
+  };
+}
+
 export async function resolveAutoTargets(
   ctx: CliCommandContext,
   engine: ModPoolEngine,
@@ -202,8 +275,9 @@ export async function resolveAutoTargets(
   const baseSlug = engine.resolveBase(request.baseName).poe2dbSlug;
   const targets: string[] = [];
   const unmatched: string[] = [];
+  const targetLimit = request.limit ?? AUTO_TARGET_LIMIT;
   for (const filter of filters) {
-    if (targets.length >= AUTO_TARGET_LIMIT) {
+    if (targets.length >= targetLimit) {
       break;
     }
     const candidates = engine.suggestTargets(baseSlug, filter.text, request.ilvl, 1);

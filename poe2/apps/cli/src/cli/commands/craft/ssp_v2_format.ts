@@ -177,8 +177,8 @@ export function formatCraftV2Markdown(
   );
   const truncTag = report.graphStats.truncated
     ? isZh
-      ? " · ⚠️ 状态图已截断(>=5000)"
-      : " · ⚠️ state graph truncated (>=5000)"
+      ? " · ⚠️ 状态图已截断(>=8000)"
+      : " · ⚠️ state graph truncated (>=8000)"
     : "";
   lines.push(
     isZh
@@ -212,6 +212,25 @@ export function formatCraftV2Markdown(
   }
 
   appendBuyVsCraftSection(lines, report, isZh);
+
+  const ms = report.magicSeedComparison;
+  if (ms !== undefined && ms !== null) {
+    const saveText =
+      ms.savesVsNormalEx !== null
+        ? ms.savesVsNormalEx >= 0
+          ? isZh
+            ? `，较白底自制省 **${ms.savesVsNormalEx.toFixed(1)} Ex**`
+            : ` (saves **${ms.savesVsNormalEx.toFixed(1)} Ex** vs normal base)`
+          : isZh
+            ? `，较白底自制贵 **${Math.abs(ms.savesVsNormalEx).toFixed(1)} Ex**`
+            : ` (**${Math.abs(ms.savesVsNormalEx).toFixed(1)} Ex** more expensive than normal base)`
+        : "";
+    lines.push(
+      isZh
+        ? `- 蓝底种子套利 (\`${ms.targetLabel}\`): 买蓝底 ${ms.magicSeedBuyoutEx.toFixed(1)} Ex + 后续制作期望 ${ms.craftExpectedCostEx.toFixed(1)} Ex = **${ms.totalExpectedEx.toFixed(1)} Ex**${saveText}`
+        : `- Magic-seed arbitrage (\`${ms.targetLabel}\`): seed ${ms.magicSeedBuyoutEx.toFixed(1)} Ex + craft ${ms.craftExpectedCostEx.toFixed(1)} Ex = **${ms.totalExpectedEx.toFixed(1)} Ex**${saveText}`,
+    );
+  }
 
   for (const r of report.routes) {
     lines.push(
@@ -251,6 +270,17 @@ export function formatCraftV2Markdown(
       lines.push(
         `  ${s.stepIndex}. [${s.stage}] ${s.action}${om} (${s.stepCostEx.toFixed(2)} Ex, ${(s.hitProbability * 100).toFixed(2)}%) — ${s.goal} | ${missPrefix}: ${s.onMiss}${badges}`,
       );
+      if (s.missBranches !== undefined && s.missBranches.length > 1) {
+        const treeItems = s.missBranches
+          .map(
+            (b) =>
+              `${b.outcomeStage} (${(b.probability * 100).toFixed(1)}%) -> ${b.recoveryAction}`,
+          )
+          .join(" | ");
+        lines.push(
+          isZh ? `     ↳ 失手分支决策树: ${treeItems}` : `     ↳ Miss decision tree: ${treeItems}`,
+        );
+      }
     }
   }
 

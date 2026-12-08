@@ -257,6 +257,7 @@ export const NextStepOutcomesReportSchema = z.object({
   familyCount: z.number().int(),
   probabilitySum: z.number(),
   weightConfidence: WeightConfidenceSchema,
+  deterministicBossSlotModId: z.string().nullable(),
   outcomes: z.array(OutcomeFamilyEntrySchema).readonly(),
 });
 export type NextStepOutcomesReport = z.infer<typeof NextStepOutcomesReportSchema>;

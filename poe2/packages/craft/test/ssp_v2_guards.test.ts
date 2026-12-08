@@ -312,12 +312,12 @@ describe("@pob4agents/craft ssp_v2 structural guards, whitelist & edge cases", (
     });
     assert.equal(highWeightJp.ok, true);
     if (!highWeightJp.ok) return;
-    const overrides: Record<string, number> = { test_high_weight_res: 200 };
+    const overrides: Record<string, number> = { test_high_weight_res: 40 };
     const focusGoals = {
       mustHave: ["T1 maximum Energy Shield", "T1 increased Energy Shield"],
     };
     const probeUser = solver.planCraftV2("Tasalian Focus", 83, focusGoals, {
-      baseCostEx: 200,
+      baseCostEx: 40,
       jackpotWhitelist: highWeightJp.value,
       jackpotResaleOverridesEx: overrides,
       enableJackpot: true,
@@ -325,7 +325,7 @@ describe("@pob4agents/craft ssp_v2 structural guards, whitelist & edge cases", (
       seed: 13,
     });
     const probeNoJp = solver.planCraftV2("Tasalian Focus", 83, focusGoals, {
-      baseCostEx: 200,
+      baseCostEx: 40,
       enableJackpot: false,
       nSims: 80,
       seed: 13,
@@ -340,7 +340,7 @@ describe("@pob4agents/craft ssp_v2 structural guards, whitelist & edge cases", (
     );
     const midBuyPrice = (userSafeCost + noJpSafeCost * 0.95) / 2;
     const userAssumed = solver.planCraftV2("Tasalian Focus", 83, focusGoals, {
-      baseCostEx: 200,
+      baseCostEx: 40,
       jackpotWhitelist: highWeightJp.value,
       jackpotResaleOverridesEx: overrides,
       enableJackpot: true,
@@ -349,7 +349,7 @@ describe("@pob4agents/craft ssp_v2 structural guards, whitelist & edge cases", (
       seed: 13,
     });
     const noJpControl = solver.planCraftV2("Tasalian Focus", 83, focusGoals, {
-      baseCostEx: 200,
+      baseCostEx: 40,
       enableJackpot: false,
       buyPriceEx: midBuyPrice,
       nSims: 80,
@@ -473,7 +473,7 @@ describe("@pob4agents/craft ssp_v2 structural guards, whitelist & edge cases", (
     assert.equal(plan.feasible, true);
     assert.equal(plan.graphStats.truncated, false);
     assert.ok(plan.modelNotes.length >= 1);
-    assert.ok(plan.modelNotes.some((n) => n.includes("25-bit") && n.includes("heavyPad")));
+    assert.ok(plan.modelNotes.some((n) => n.includes("29-bit") && n.includes("heavyPad")));
     for (const r of plan.routes) {
       assert.equal(r.converged, true);
       assert.equal(typeof r.playbookComplete, "boolean");

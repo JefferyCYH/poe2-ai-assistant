@@ -21,6 +21,7 @@ export type PushLeverFn = (
     readonly jackpotProb?: number;
     readonly jackpotResaleEx?: number;
     readonly jackpotOutcomes?: ReadonlyArray<readonly [number, number]>;
+    readonly extraCurrencyCostEx?: number;
     readonly note?: string;
   },
 ) => void;
@@ -136,7 +137,11 @@ function actionDominanceBucket(a: HyperedgeAction): string {
             ? "chaos"
             : nm.includes("Annulment")
               ? "annul"
-              : nm.includes("Jawbone") || nm.includes("Rib") || nm.includes("Collarbone")
+              : nm.includes("Jawbone") ||
+                  nm.includes("Rib") ||
+                  nm.includes("Collarbone") ||
+                  nm.includes("Cranium") ||
+                  nm.includes("Vertebrae")
                 ? "bone"
                 : nm;
   const sideTag = a.omens.some((o) => o.includes("Sinistral"))
@@ -144,11 +149,17 @@ function actionDominanceBucket(a: HyperedgeAction): string {
     : a.omens.some((o) => o.includes("Dextral"))
       ? "R"
       : "B";
-  const specialTag = a.omens.includes("Omen of Whittling")
-    ? "W"
-    : a.omens.includes("Omen of Abyssal Echoes")
-      ? "E"
-      : "";
+  const parts: string[] = [];
+  if (a.omens.includes("Omen of Whittling")) parts.push("W");
+  if (a.omens.includes("Omen of Abyssal Echoes")) parts.push("E");
+  if (a.omens.includes("Omen of Light")) parts.push("LGT");
+  if (a.omens.includes("Omen of Catalysing Exaltation")) parts.push("CAT");
+  if (a.omens.includes("Omen of Greater Exaltation")) parts.push("GRT");
+  if (a.leverName === "Essence of the Abyss") parts.push("ABY");
+  if (a.omens.includes("Omen of the Liege")) parts.push("LIE");
+  if (a.omens.includes("Omen of the Blackblooded")) parts.push("BLK");
+  if (a.omens.includes("Omen of the Sovereign")) parts.push("SOV");
+  const specialTag = parts.join("+");
   const hitSig = a.transitions.reduce((acc, [ns]) => acc | ns.hitMask, 0);
   const slotSig = a.transitions.reduce((acc, [ns]) => acc | (1 << (ns.nPref * 4 + ns.nSuff)), 0);
   return `${family}:${sideTag}:${specialTag}:${hitSig}:${slotSig}`;
@@ -271,20 +282,94 @@ export function appendFullRareBoneOverwrite(
     fracIdx >= 0 && (st.hitMask & (1 << fracIdx)) !== 0
       ? (goalSet.allTargets[fracIdx]?.affixSide ?? null)
       : null;
-  const variants: ReadonlyArray<readonly [readonly string[], AffixSide | null, boolean]> =
+  const variants: Array<readonly [readonly string[], AffixSide | null, boolean, string | null]> =
     onlySide === "prefix"
-      ? [[["Omen of Sinistral Necromancy"], "prefix", false]]
+      ? [
+          [["Omen of Sinistral Necromancy"], "prefix", false, null],
+          [["Omen of Sinistral Necromancy", "Omen of Abyssal Echoes"], "prefix", true, null],
+        ]
       : onlySide === "suffix"
-        ? [[["Omen of Dextral Necromancy"], "suffix", false]]
+        ? [
+            [["Omen of Dextral Necromancy"], "suffix", false, null],
+            [["Omen of Dextral Necromancy", "Omen of Abyssal Echoes"], "suffix", true, null],
+          ]
         : [
-            [[], null, false],
-            [["Omen of Sinistral Necromancy"], "prefix", false],
-            [["Omen of Dextral Necromancy"], "suffix", false],
-            [["Omen of Abyssal Echoes"], null, true],
+            [[], null, false, null],
+            [["Omen of Sinistral Necromancy"], "prefix", false, null],
+            [["Omen of Dextral Necromancy"], "suffix", false, null],
+            [["Omen of Abyssal Echoes"], null, true, null],
+            [["Omen of Sinistral Necromancy", "Omen of Abyssal Echoes"], "prefix", true, null],
+            [["Omen of Dextral Necromancy", "Omen of Abyssal Echoes"], "suffix", true, null],
           ];
 
+  for (const boss of cache.relevantBossOmens) {
+    if (!boss.targetIndices.some((i) => (st.hitMask & (1 << i)) === 0)) continue;
+    if (onlySide === "prefix") {
+      if (boss.hasPrefixTarget) {
+        variants.push([
+          [boss.omenName, "Omen of Sinistral Necromancy"],
+          "prefix",
+          false,
+          boss.bossTag,
+        ]);
+        variants.push([
+          [boss.omenName, "Omen of Sinistral Necromancy", "Omen of Abyssal Echoes"],
+          "prefix",
+          true,
+          boss.bossTag,
+        ]);
+      }
+    } else if (onlySide === "suffix") {
+      if (boss.hasSuffixTarget) {
+        variants.push([
+          [boss.omenName, "Omen of Dextral Necromancy"],
+          "suffix",
+          false,
+          boss.bossTag,
+        ]);
+        variants.push([
+          [boss.omenName, "Omen of Dextral Necromancy", "Omen of Abyssal Echoes"],
+          "suffix",
+          true,
+          boss.bossTag,
+        ]);
+      }
+    } else {
+      variants.push([[boss.omenName], null, false, boss.bossTag]);
+      variants.push([[boss.omenName, "Omen of Abyssal Echoes"], null, true, boss.bossTag]);
+      if (boss.hasPrefixTarget) {
+        variants.push([
+          [boss.omenName, "Omen of Sinistral Necromancy"],
+          "prefix",
+          false,
+          boss.bossTag,
+        ]);
+        variants.push([
+          [boss.omenName, "Omen of Sinistral Necromancy", "Omen of Abyssal Echoes"],
+          "prefix",
+          true,
+          boss.bossTag,
+        ]);
+      }
+      if (boss.hasSuffixTarget) {
+        variants.push([
+          [boss.omenName, "Omen of Dextral Necromancy"],
+          "suffix",
+          false,
+          boss.bossTag,
+        ]);
+        variants.push([
+          [boss.omenName, "Omen of Dextral Necromancy", "Omen of Abyssal Echoes"],
+          "suffix",
+          true,
+          boss.bossTag,
+        ]);
+      }
+    }
+  }
+
   for (const boneSpec of boneTiers) {
-    for (const [omens, sideOnly, ech] of variants) {
+    for (const [omens, sideOnly, ech, bossTag] of variants) {
       const remP = sideOnly !== "suffix" ? st.nPref - (fracSide === "prefix" ? 1 : 0) : 0;
       const remS = sideOnly !== "prefix" ? st.nSuff - (fracSide === "suffix" ? 1 : 0) : 0;
       const remTot = remP + remS;
@@ -300,6 +385,7 @@ export function appendFullRareBoneOverwrite(
           boneSpec.minModLevelFloor,
           sub.hitMask,
           ech,
+          bossTag,
         );
         conf = probs.confidence;
         for (const [ns, p] of buildAddTransitions(sub, freshState, goalSet, probs, {

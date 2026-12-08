@@ -633,12 +633,13 @@
       "whittling",
       "erasure",
       "annulment",
-      "catalysing exaltation"
+      "catalysing exaltation",
+      "whittling+erasure stack"
     ],
     "poe1_or_stale_trap": "Confusing Sinistral vs Dextral sides or forgetting Omen of Whittling removes by lowest modifier required_level (not display tier number!).",
-    "poe2_live_rule": "Right-clicked active Omens in inventory modify the next orb: 'Sinistral' ALWAYS targets Prefixes; 'Dextral' ALWAYS targets Suffixes — covering Exaltation (Exalt), Coronation (Regal), Alchemy (max P or S), Annulment (Annul), Erasure (Chaos removal), Crystallisation (Perfect/Corrupted Essence removal), and Necromancy (Desecration). Omen of Greater Exaltation/Annulment adds/removes 2 mods. Omen of Catalysing Exaltation consumes Ring/Amulet/Jewel Catalyst quality to boost matching mod tag weights. Omen of Whittling forces a Chaos Orb to remove the modifier with the LOWEST required_level (ties broken uniformly).",
+    "poe2_live_rule": "Right-clicked active Omens in inventory modify the next orb: 'Sinistral' ALWAYS targets Prefixes; 'Dextral' ALWAYS targets Suffixes — covering Exaltation (Exalt), Coronation (Regal), Alchemy (max P or S), Annulment (Annul), Erasure (Chaos removal), Crystallisation (Perfect/Corrupted Essence removal), and Necromancy (Desecration). Omen of Greater Exaltation/Annulment adds/removes 2 mods. Omen of Catalysing Exaltation consumes Ring/Amulet/Jewel Catalyst quality to boost matching mod tag weights. Omen of Whittling forces a Chaos Orb to remove the modifier with the LOWEST required_level (ties broken uniformly), and it stacks with Sinistral/Dextral Erasure on the same Chaos Orb: the removal is then the lowest required_level affix OF THAT SIDE (fractured and off-side affixes are filtered first, equal levels are uniform), confirmed by the Craft of Exile live 0.5.5.5 emulator and by live play.",
     "formula_expr": "Sinistral -> Prefix; Dextral -> Suffix; Whittling -> argmin_m(m.required_level)",
-    "source_ref": "RePoE base_items.min.json[Omen*]",
+    "source_ref": "RePoE base_items.min.json[Omen*]; Craft of Exile live PoE 2 0.5.5.5 emulator (`OmenOnChaosLowestLevelMod` + `OmenOnChaosPrefix`/`Suffix`, `omenIncompatibilities` excludes only Prefix-vs-Suffix, `poe2_chaos()` ~byte 496150 filters fractured/off-side then removes the side's lowest minlvl, ties uniform)",
     "patch_verified": "0.5.5"
   },
   {
@@ -933,7 +934,14 @@
     "slug": "sorcery_ward_barrier_cap",
     "title": "Witchhunter Sorcery Ward (元素结界) barrier cap by game version",
     "category": "combat",
-    "tags": ["sorcery ward", "witchhunter", "obsessive rituals", "barrier", "元素结界", "痴狂仪式"],
+    "tags": [
+      "sorcery ward",
+      "witchhunter",
+      "obsessive rituals",
+      "barrier",
+      "元素结界",
+      "痴狂仪式"
+    ],
     "poe1_or_stale_trap": "Applying the 0.5.5 cap to a 1.0 build, treating the upcoming 1.0.0 cap as live on 0.5.5, or applying this skill's cap to the separate Runic Ward resource.",
     "poe2_live_rule": "Obsessive Rituals grants Sorcery Ward, a barrier that absorbs elemental damage from hits by default, with a base capacity of 30% of combined Armour and Evasion. On the current 0.5.5 patch the barrier cap is 32,000; GGG has announced that patch 1.0.0 (launching 2026-12-11) reduces this cap to 5,000. Verify the installed engine version before relying on its calculated barrier value.",
     "formula_expr": "Base barrier = min(0.30 * (Armour + Evasion), cap); cap = 32,000 (current 0.5.5) -> 5,000 (announced 1.0.0, 2026-12-11)",
@@ -998,6 +1006,55 @@
     "poe2_live_rule": "PoB2 computes Glacial Bolt Wall DPS for a single Ice Crystal explosion (while already deducting Ahn's Citadel / Kaom's Madness damage and speed penalties and crossbow reload cycle). Multi-crystal overlap is not multiplied automatically. Additionally, PoB2 Data/Skills/act_str.lua encodes `ice_crystals_damage_+%_final_for_first_500_ms_when_not_killed_by_self = -80`: crystals shattered within 500ms by non-self sources (e.g. minions/allies) deal 80% less damage (only 20% effective damage).",
     "formula_expr": "PoB2_SingleCrystalDPS (includes reload & Ahn/Kaom penalties); NonSelfShatter(<500ms) = 0.20x (-80% Less)",
     "source_ref": "PoB2 Data/Skills/act_str.lua:9892 (`ice_crystals_damage_+%_final_for_first_500_ms_when_not_killed_by_self = -80`)",
+    "patch_verified": "0.5.5"
+  },
+  {
+    "slug": "crafting_desecration_mixed_unveil_pool",
+    "title": "Abyssal Desecration Unveils NORMAL + Desecrated Mods (Boss Omens Guarantee 1 of 3 Slots)",
+    "category": "crafting",
+    "tags": [
+      "desecration",
+      "abyss",
+      "bone",
+      "collarbone",
+      "cranium",
+      "vertebrae",
+      "well of souls",
+      "unveil",
+      "omen",
+      "necromancy",
+      "omen of light",
+      "rare",
+      "reversibility",
+      "boss omen base restriction",
+      "needs verification"
+    ],
+    "poe1_or_stale_trap": "Assuming the Well of Souls only offers Abyssal/Desecrated modifiers, assuming a Boss Omen restricts all 3 choices (giving 100% odds when a boss has <=3 mods), or expecting Omen of the Liege/Blackblooded/Sovereign to work on armour or jewel bones.",
+    "poe2_live_rule": "0.5.5: a bone desecrates a Rare item (Jawbones weapons/quivers, Ribs armour, Collarbones jewellery, Preserved Cranium jewels, Preserved Vertebrae waystones) and unveils 3 choices. WITHOUT a boss omen the pool is modelled as the item's NORMAL affix pool PLUS the desecrated pool, so ordinary T1 affixes (resistance, cast speed, rarity) can be unveiled; NEEDS VERIFICATION (待复核): a community log of 563 Preserved Collarbone unveils reports that at least one of the three choices is always desecration-only, which would make the flat combined pool too pessimistic for normal modifiers - the model is unchanged here on purpose. Omen of Abyssal Echoes rerolls the 3 choices once and stacks with Sinistral/Dextral Necromancy. Omen of the Liege / Blackblooded / Sovereign guarantee 1 of the 3 choices comes from Amanamu / Kurgal / Ulaman's desecrated pool while the remaining 2 choices draw without replacement from the combined pool; those three omens only apply to WEAPON or JEWELLERY desecration - armour (Rib) and jewel/waystone bones ignore them even though their desecrated pools do contain boss_tag mods, so a boss omen there is a legal-looking but wasted action and is rejected. Omen of Light + Orb of Annulment removes the desecrated mod with 100% certainty, making the bone loop reversible.",
+    "formula_expr": "Unomened: 3 draws without replacement from Normal+Desecrated; Boss Omen: 1 draw from BossPool + 2 draws without replacement from (Normal+Desecrated)\\{slot1}",
+    "source_ref": "poe2db.tw Omen of the Liege / Blackblooded / Sovereign (\"your next Weapon or Jewellery Desecration attempt will guarantee a random Amanamu/Kurgal/Ulaman modifier\"); poe2db.tw ModsView desecrated pools (Rib bones do carry boss_tag mods); ModsView_weights body armour pool; PoB2 v0.23.1 craft model (`desecrated_combined`, `exactBossOmenUnveilProb`); community 563-sample Preserved Collarbone unveil log (待复核)",
+    "patch_verified": "0.5.5"
+  },
+  {
+    "slug": "crafting_jewellery_catalyst_quality_window",
+    "title": "Jewellery Catalyst Quality: 1% = +1% Mod Values, 40% via Essence of the Breach, Consumed by Catalysing Omen",
+    "category": "crafting",
+    "tags": [
+      "catalyst",
+      "quality",
+      "jewellery",
+      "ring",
+      "amulet",
+      "essence of the breach",
+      "omen of catalysing exaltation",
+      "maximum quality",
+      "empirical estimate",
+      "unconfirmed"
+    ],
+    "poe1_or_stale_trap": "Treating jewellery quality as a hard 20% cap, expecting Omen of Catalysing Exaltation to keep the quality it consumes, or quoting its weight multiplier as a datamined/verified number (GGG has never published it).",
+    "poe2_live_rule": "0.5.5: catalysts add quality to Rings/Amulets; each 1% quality raises matching-tag modifier VALUES by 1% (a 40% mana-quality ring shows +247 maximum Mana from a 176 roll). The +20% Maximum Quality mod (Essence of the Breach) raises the 20% base cap to 40%, and filled quality survives removing that essence. Omen of Catalysing Exaltation consumes ALL quality on use and turns it into a matching-tag weight boost that bends after the base cap: `1 + 0.20 * Q` up to 20% quality (x5.0 at 20%), then `5 + 0.12 * (Q - 20)` above it (x7.4 at 40%, x8.6 at 50%). GGG never published the formula, so this is a Craft of Exile live-emulator calibration with `empirical_estimate` confidence; CoE's own live run on an ilvl 82 Amethyst Ring (T1 Cast Speed, base weight 1000) shows 0.6188% / 2.7533% / 3.8223% at 0 / 20 / 40% quality, i.e. exactly x1.0 / x5.0 / x7.4. Refill with 20 catalysts before each boosted attempt and apply the final quality tag last.",
+    "formula_expr": "ModValue ~= Base * (1 + Quality/100); ExaltWeight = round(W * S(Q)) where S(Q) = 1 + 0.20*Q for Q<=20, else 5 + 0.12*(Q-20)  # CoE calibration (empirical_estimate)",
+    "source_ref": "poe2db.tw ModsView[EssenceBreach, Catalyst] for values/quality caps; weight formula unpublished and calibrated against the Craft of Exile live PoE 2 0.5.5.5 emulator (`packages/files/package_poe2.js`: `exaltedParams` ~byte 507825, `getModulationForTags` ~byte 96494, `gameConstants.maximumDefaultQuality = 20`); PoB2 craft model (`catalysingWeightScalar`); Patch 0.5.5",
     "patch_verified": "0.5.5"
   }
 ]

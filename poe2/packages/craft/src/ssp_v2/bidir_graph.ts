@@ -15,10 +15,84 @@ import {
   collectExtremeLowWeightWarnings,
   encodeV2State,
   isGoalSatisfiedV2,
+  isStateGoalSatisfiedV2,
+  popcountBits,
 } from "./state_codec.js";
 import type { HumanGateConfig, ResolvedGoalSet, SspV2GraphStats, SspV2State } from "./types.js";
 
-const FORWARD_STATE_CAP = 5000;
+const FORWARD_STATE_CAP = 8_000;
+
+interface ScoredQueueItem {
+  readonly st: SspV2State;
+  readonly priority: number;
+}
+
+class MinPriorityQueue {
+  private readonly heap: ScoredQueueItem[] = [];
+
+  get size(): number {
+    return this.heap.length;
+  }
+
+  push(st: SspV2State, priority: number): void {
+    this.heap.push({ st, priority });
+    let i = this.heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      const parent = this.heap[p];
+      const cur = this.heap[i];
+      if (parent === undefined || cur === undefined || parent.priority <= cur.priority) break;
+      this.heap[p] = cur;
+      this.heap[i] = parent;
+      i = p;
+    }
+  }
+
+  pop(): SspV2State | undefined {
+    const top = this.heap[0];
+    if (top === undefined) return undefined;
+    const last = this.heap.pop();
+    if (this.heap.length > 0 && last !== undefined) {
+      this.heap[0] = last;
+      let i = 0;
+      const n = this.heap.length;
+      while (true) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let smallest = i;
+        const curItem = this.heap[smallest];
+        const lItem = this.heap[l];
+        const rItem = this.heap[r];
+        if (
+          l < n &&
+          lItem !== undefined &&
+          curItem !== undefined &&
+          lItem.priority < curItem.priority
+        ) {
+          smallest = l;
+        }
+        const sItem = this.heap[smallest];
+        if (
+          r < n &&
+          rItem !== undefined &&
+          sItem !== undefined &&
+          rItem.priority < sItem.priority
+        ) {
+          smallest = r;
+        }
+        if (smallest === i) break;
+        const a = this.heap[i];
+        const b = this.heap[smallest];
+        if (a !== undefined && b !== undefined) {
+          this.heap[i] = b;
+          this.heap[smallest] = a;
+        }
+        i = smallest;
+      }
+    }
+    return top.st;
+  }
+}
 
 export interface PrunedHypergraph {
   readonly states: readonly SspV2State[];
@@ -113,34 +187,42 @@ export function buildBidirectionalHypergraph(
 ): PrunedHypergraph {
   const startCode = encodeV2State(startState);
   const freshCode = encodeV2State(freshState);
+  const maxP = cache.base.maxPrefixes;
+  const maxS = cache.base.maxSuffixes;
+  const perTargetMin = computeOptimisticTargetMinCosts(cache);
+  const isGoal = (st: SspV2State): boolean => isStateGoalSatisfiedV2(st, cache.goalSet, maxP, maxS);
+  const statePriority = (st: SspV2State): number => {
+    const lb = estimateStateLowerBound(st, cache, perTargetMin);
+    const hits = popcountBits(st.hitMask);
+    const junk = Math.max(0, st.nPref + st.nSuff - hits);
+    return lb - hits * 15 + junk * 4;
+  };
 
   const forwardVisited = new Map<number, SspV2State>();
   const rawActionsByCode = new Map<number, HyperedgeAction[]>();
   const reverseParents = new Map<number, Set<number>>();
-  const queue: SspV2State[] = [];
+  const queue = new MinPriorityQueue();
 
   const enqueue = (st: SspV2State): void => {
     const code = encodeV2State(st);
     if (!forwardVisited.has(code)) {
       forwardVisited.set(code, st);
-      queue.push(st);
+      queue.push(st, statePriority(st));
     }
   };
 
   enqueue(freshState);
   enqueue(startState);
 
-  let qHead = 0;
   let gatedOutActions = 0;
   let fallbackExemptStates = 0;
   let truncated = false;
 
-  while (qHead < queue.length) {
-    const cur = queue[qHead];
-    qHead += 1;
+  while (queue.size > 0) {
+    const cur = queue.pop();
     if (cur === undefined) continue;
     const curCode = encodeV2State(cur);
-    if (isGoalSatisfiedV2(cur.hitMask, cache.goalSet)) {
+    if (isGoal(cur)) {
       rawActionsByCode.set(curCode, []);
       continue;
     }
@@ -160,14 +242,12 @@ export function buildBidirectionalHypergraph(
         }
         parents.add(curCode);
         if (!forwardVisited.has(nxtCode)) {
-          if (isGoalSatisfiedV2(nxt.hitMask, cache.goalSet)) {
-            // Goal states are terminal and never expand further; always admit them even at cap
-            // so feasible routes reaching a goal right at the boundary are never falsely dropped.
+          if (isGoal(nxt)) {
             forwardVisited.set(nxtCode, nxt);
             rawActionsByCode.set(nxtCode, []);
           } else if (forwardVisited.size < FORWARD_STATE_CAP) {
             forwardVisited.set(nxtCode, nxt);
-            queue.push(nxt);
+            queue.push(nxt, statePriority(nxt));
           } else {
             truncated = true;
           }
@@ -180,7 +260,7 @@ export function buildBidirectionalHypergraph(
   const backwardViable = new Set<number>();
   const bwdQueue: number[] = [];
   for (const [code, st] of forwardVisited.entries()) {
-    if (isGoalSatisfiedV2(st.hitMask, cache.goalSet)) {
+    if (isGoal(st)) {
       backwardViable.add(code);
       bwdQueue.push(code);
     }
@@ -217,7 +297,7 @@ export function buildBidirectionalHypergraph(
     stateIndexByCode.set(code, sid);
     states.push(st);
     stateKeys.push(code);
-    if (isGoalSatisfiedV2(st.hitMask, cache.goalSet)) {
+    if (isGoal(st)) {
       goalIds.add(sid);
     }
   }
@@ -233,7 +313,6 @@ export function buildBidirectionalHypergraph(
     );
   }
 
-  const perTargetMin = computeOptimisticTargetMinCosts(cache);
   const optimisticLowerBound = new Float64Array(states.length);
   for (let sid = 0; sid < states.length; sid += 1) {
     const st = states[sid];

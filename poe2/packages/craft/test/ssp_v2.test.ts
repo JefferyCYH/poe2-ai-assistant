@@ -35,20 +35,23 @@ function loadSsotJackpotDoc() {
 }
 
 describe("@pob4agents/craft ssp_v2 standalone alternative engine", () => {
-  it("round-trips 25-bit state encoding losslessly across all fields (incl. fracturedTargetIdx)", () => {
+  it("round-trips 29-bit state encoding losslessly across all fields (incl. sideWhittleMask, hasAbyssMark, fracturedTargetIdx & desecratedJunkSide)", () => {
     const sample: SspV2State = {
       rarity: "RARE",
       hitMask: 0b10110101,
       nPref: 3,
       nSuff: 2,
       whittleState: 2,
+      sideWhittleMask: 0b10,
       heavyPad: true,
       hasCrafted: true,
+      hasAbyssMark: true,
       hasDesecrated: true,
+      desecratedJunkSide: "suffix",
       fracturedTargetIdx: 5,
     };
     const code = encodeV2State(sample);
-    assert.ok(code >= 0 && code < 1 << 25);
+    assert.ok(code >= 0 && code < 1 << 29);
     assert.deepEqual(decodeV2State(code), sample);
     assert.equal(encodeV2State(createFreshV2State()), 0);
   });
@@ -347,16 +350,22 @@ describe("@pob4agents/craft ssp_v2 standalone alternative engine", () => {
       true,
     );
 
-    // Extreme low-weight warning + no improper-cycle trap on Stellar Amulet
-    const ammyLowW = solver.planCraftV2(
-      "Stellar Amulet",
+    // CastSpeedJewellery is calibrated per ladder via weights_overrides.json (ring 1000 / amulet 800)
+    const ammyCast = engine
+      .getModTiers("Amulets", "normal")
+      .find((m) => m.modId === "CastSpeedJewellery6");
+    assert.ok(ammyCast !== undefined && ammyCast.weight === 800);
+
+    // Extreme low-weight warning + no improper-cycle trap on remaining w=1 placeholder (Quivers AdditionalArrow)
+    const quiverLowW = solver.planCraftV2(
+      "Broadhead Quiver",
       82,
-      { mustHave: ["T1 Spirit", "T1 Cast Speed"] },
+      { mustHave: ["Additional Arrow"] },
       { nSims: 60, seed: 42 },
     );
     assert.ok(
-      ammyLowW.warnings.some((w) => w.includes("[EXTREME_LOW_WEIGHT]")),
-      "CastSpeedJewellery w=1 must emit [EXTREME_LOW_WEIGHT] warning",
+      quiverLowW.warnings.some((w) => w.includes("[EXTREME_LOW_WEIGHT]")),
+      "Quivers AdditionalArrow w=1 placeholder must emit [EXTREME_LOW_WEIGHT] warning",
     );
 
     // Fix A: Fractured target Tiara must verdict "craft" (same-profile comparison, not cross-profile stop_loss_restart)

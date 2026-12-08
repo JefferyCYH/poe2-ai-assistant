@@ -17,7 +17,7 @@ import {
 } from "../rules/state_helpers.js";
 import type { AffixSide, CraftingState, ModEntry } from "../types.js";
 import type { PoolActionHost } from "./actions.js";
-import { parseOmens } from "./outcomes.js";
+import { validateAndParseOmens } from "./outcomes.js";
 
 function weightedPick(
   pool: ReadonlyArray<readonly [ModEntry, number]>,
@@ -54,20 +54,34 @@ function sampleBoneTransition(
       if (idx !== undefined) nxt.mods.splice(idx, 1);
     }
   }
-  const poolMode = bossCon !== null ? "desecrated" : "desecrated_combined";
-  const elig = eng.eligiblePool(nxt, {
-    sourcePool: poolMode,
+  const combinedElig = eng.eligiblePool(nxt, {
+    sourcePool: "desecrated_combined",
     sideConstraint: sideCon,
     minModLevel: floor,
-    bossTag: bossCon,
   });
+  const bossElig =
+    bossCon !== null
+      ? eng.eligiblePool(nxt, {
+          sourcePool: "desecrated",
+          sideConstraint: sideCon,
+          minModLevel: floor,
+          bossTag: bossCon,
+        })
+      : null;
   let picks: ModEntry[] = [];
   const attempts = hasEchoes ? 2 : 1;
   for (let a = 0; a < attempts; a += 1) {
-    let loc = [...elig];
+    let loc = [...combinedElig];
     picks = [];
-    const drawCount = Math.min(3, loc.length);
-    for (let k = 0; k < drawCount; k += 1) {
+    if (bossElig !== null && bossElig.length > 0) {
+      const bPick = weightedPick(bossElig, rng);
+      if (bPick !== null) {
+        picks.push(bPick);
+        loc = loc.filter(([m]) => m.modId !== bPick.modId);
+      }
+    }
+    const remainingDraws = Math.min(3 - picks.length, loc.length);
+    for (let k = 0; k < remainingDraws; k += 1) {
       const c = weightedPick(loc, rng);
       if (c === null) break;
       picks.push(c);
@@ -94,7 +108,7 @@ export function sampleTransitionImpl(
   const omenEntries = (omens ?? []).map((o) => eng.resolveLever(o));
   const nxt = cloneCraftingState(state);
   if (nxt.corrupted || nxt.sanctified) return nxt;
-  const p = parseOmens(omenEntries);
+  const p = validateAndParseOmens(lever, omenEntries, state.base.poe2dbSlug);
   const floor = lever.minModLevelFloor ?? 1;
 
   if (lever.name.includes("Transmutation") && nxt.rarity === "NORMAL") {
@@ -118,16 +132,20 @@ export function sampleTransitionImpl(
     return nxt;
   }
   if (lever.name.includes("Exalted") && nxt.rarity === "RARE") {
-    const pick = weightedPick(
-      eng.eligiblePool(nxt, {
-        sideConstraint: p.sideConstraint,
-        minModLevel: floor,
-        useCatalyst: p.hasCatalyst,
-      }),
-      rng,
-    );
-    if (p.hasCatalyst) nxt.quality = 0;
-    if (pick !== null) nxt.mods.push(craftingModFromEntry(pick));
+    const draws = p.extraMods ? 2 : 1;
+    for (let k = 0; k < draws; k += 1) {
+      const pick = weightedPick(
+        eng.eligiblePool(nxt, {
+          sideConstraint: p.sideConstraint,
+          minModLevel: floor,
+          useCatalyst: p.hasCatalyst && k === 0,
+        }),
+        rng,
+      );
+      if (p.hasCatalyst && k === 0) nxt.quality = 0;
+      if (pick === null) break;
+      nxt.mods.push(craftingModFromEntry(pick));
+    }
     return nxt;
   }
   if (lever.name === "Orb of Alchemy" && nxt.rarity === "NORMAL") {
@@ -178,13 +196,20 @@ export function sampleTransitionImpl(
   ) {
     const isMark = lever.name === "Essence of the Abyss";
     if (!isMark && hasCraftedMod(nxt)) return nxt;
+    if (isMark && hasAbyssMark(nxt)) return nxt;
     const forced = eng.lookupForcedModEntry(nxt.base, lever);
     const rem = eng.removableIndices(nxt, { sideConstraint: p.sideConstraint });
     if (forced !== null && rem.length > 0) {
       const idx = rem[rng.nextInt(rem.length)];
+      const removedSide = idx !== undefined ? nxt.mods[idx]?.affixSide : undefined;
       if (idx !== undefined) nxt.mods.splice(idx, 1);
       if (!forced.families.some((f) => blockedFamiliesOf(nxt).has(f))) {
-        nxt.mods.push(craftingModFromEntry(forced, { isCrafted: !isMark }));
+        nxt.mods.push(
+          craftingModFromEntry(forced, {
+            isCrafted: !isMark,
+            ...(isMark && removedSide !== undefined ? { affixSide: removedSide } : {}),
+          }),
+        );
       }
     }
     return nxt;

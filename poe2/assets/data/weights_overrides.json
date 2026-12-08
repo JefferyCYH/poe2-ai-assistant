@@ -1,6 +1,6 @@
 {
   "patch": "0.5.5",
-  "updated_at": "2026-11-23T03:26:00Z",
+  "updated_at": "2026-12-08T09:31:23Z",
   "defaults": {
     "desecrated_unomen_weight": 2500,
     "unmeasured_normal_pool_weight": 1000,
@@ -51,6 +51,61 @@
       "weight": 1000,
       "confidence": "empirical_tablet",
       "note": "Baseline Precursor Tablet weight anchor; override individual rare tablet mods here as rolling samples accrue."
+    },
+    "Rings:CastSpeedJewellery1": {
+      "weight": 1000,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Rings:CastSpeedJewellery2": {
+      "weight": 1000,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Rings:CastSpeedJewellery3": {
+      "weight": 1000,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Rings:CastSpeedJewellery4": {
+      "weight": 1000,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Rings:CastSpeedJewellery5": {
+      "weight": 1000,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Amulets:CastSpeedJewellery1": {
+      "weight": 800,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Amulets:CastSpeedJewellery2": {
+      "weight": 800,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Amulets:CastSpeedJewellery3": {
+      "weight": 800,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Amulets:CastSpeedJewellery4": {
+      "weight": 800,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Amulets:CastSpeedJewellery5": {
+      "weight": 800,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
+    },
+    "Amulets:CastSpeedJewellery6": {
+      "weight": 800,
+      "confidence": "verified_community",
+      "note": "Craft of Exile PoE2 `json/poe2/main/poec_data.json` (`#% increased Cast Speed` ladder): per-tier weight 1000 on rings / 800 on amulets at ilvl 1/18/35/51/60(/66); poe2db ships a `drop_chance=1` placeholder for these tiers."
     }
   }
 }

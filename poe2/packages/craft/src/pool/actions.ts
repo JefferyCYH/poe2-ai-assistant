@@ -7,6 +7,8 @@
 import {
   blockedFamiliesOf,
   cloneCraftingState,
+  countPrefixes,
+  countSuffixes,
   hasAbyssMark,
   hasCraftedMod,
   hasDesecratedMod,
@@ -30,9 +32,11 @@ import type {
 } from "../types.js";
 import {
   CRAFTED_LEVER_CATEGORIES,
+  exactBossOmenUnveilProb,
   exactThreeChoiceUnveilProb,
+  exactTwoDrawAddProb,
   type PoolQueryDelegate,
-  parseOmens,
+  validateAndParseOmens,
 } from "./outcomes.js";
 
 export interface PoolActionHost extends PoolQueryDelegate {
@@ -109,7 +113,20 @@ function evalAddOrb(
     }
   }
   let p1 = totW > 0 ? hitW / totW : 0.0;
-  if (extraMods && p1 < 1.0 && totW > 0) p1 = 1.0 - (1.0 - p1) ** 2;
+  let extraNote = "";
+  if (extraMods && totW > 0) {
+    const openP =
+      sideCon === "suffix" ? 0 : Math.max(0, state.base.maxPrefixes - countPrefixes(state));
+    const openS =
+      sideCon === "prefix" ? 0 : Math.max(0, state.base.maxSuffixes - countSuffixes(state));
+    p1 = exactTwoDrawAddProb(elig, targetIds, openP, openS);
+    if (openP + openS <= 1) {
+      extraNote += ", capped_by_open_slots=1";
+    }
+  }
+  if (hasCat && (state.quality <= 0 || state.catalystTag === null)) {
+    extraNote += ", catalyst_inactive=set --quality <1..40> and --catalyst <tag>";
+  }
   return {
     lever,
     omens,
@@ -118,8 +135,14 @@ function evalAddOrb(
     eligiblePoolWeight: totW,
     targetWeight: hitW,
     matchingTiers: hits,
-    weightConfidence: poolConfidence(elig),
-    notes: `floor=${floor}${sideCon !== null ? `, side=${sideCon}` : ""}`,
+    // Consumed catalyst quality rides on an unpublished weight curve, so a catalyst-boosted
+    // action can never claim a verified weight source (see `rules/catalyst_rules.ts`). A quality-0
+    // item cannot boost anything, so the omen alone must not downgrade the report.
+    weightConfidence:
+      hasCat && state.quality > 0
+        ? lowestConfidence([poolConfidence(elig), "empirical_estimate"])
+        : poolConfidence(elig),
+    notes: `floor=${floor}${sideCon !== null ? `, side=${sideCon}` : ""}${extraNote}`,
     whittling: null,
   };
 }
@@ -227,6 +250,9 @@ function evalCraftedLever(
     };
   }
   if (state.rarity !== "RARE") return zeroEval(lever, omens, "Requires Rare item");
+  if (isAbyssMark && hasAbyssMark(state)) {
+    return zeroEval(lever, omens, "Item already bears the Mark of the Abyssal Lord");
+  }
   const rem = eng.removableIndices(state, { sideConstraint: sideCon });
   if (rem.length === 0) return zeroEval(lever, omens, "No removable mods");
   let validHits = 0;
@@ -238,8 +264,12 @@ function evalCraftedLever(
     }
     const sub = cloneCraftingState(state);
     sub.mods.splice(idx, 1);
-    if (forced.affixSide === "prefix" && !hasOpenPrefix(sub, "RARE")) continue;
-    if (forced.affixSide === "suffix" && !hasOpenSuffix(sub, "RARE")) continue;
+    if (isAbyssMark) {
+      if (!hasOpenPrefix(sub, "RARE") && !hasOpenSuffix(sub, "RARE")) continue;
+    } else {
+      if (forced.affixSide === "prefix" && !hasOpenPrefix(sub, "RARE")) continue;
+      if (forced.affixSide === "suffix" && !hasOpenSuffix(sub, "RARE")) continue;
+    }
     const blocked = blockedFamiliesOf(sub);
     if (forced.families.some((f) => blocked.has(f))) continue;
     if (targetIds.has(forced.modId) || forced.modId === MARK_OF_ABYSS_MOD_ID) validHits += 1;
@@ -278,29 +308,46 @@ function evalBoneAction(
       "Item already has 1 Desecrated mod (use Annul + Omen of Light first)",
     );
   }
-  const poolMode = bossCon !== null ? "desecrated" : "desecrated_combined";
-  const conf: WeightConfidence = bossCon !== null ? "exact_deterministic" : "empirical_estimate";
   const unveil = (subSt: CraftingState) => {
-    const elig = eng.eligiblePool(subSt, {
-      sourcePool: poolMode,
+    const combinedElig = eng.eligiblePool(subSt, {
+      sourcePool: "desecrated_combined",
       targetRarity: "RARE",
       sideConstraint: sideCon,
       minModLevel: floor,
-      bossTag: bossCon,
     });
-    let p3 = exactThreeChoiceUnveilProb(elig, targetIds);
+    const bossElig =
+      bossCon !== null
+        ? eng.eligiblePool(subSt, {
+            sourcePool: "desecrated",
+            targetRarity: "RARE",
+            sideConstraint: sideCon,
+            minModLevel: floor,
+            bossTag: bossCon,
+          })
+        : null;
+    let p3 =
+      bossElig !== null
+        ? exactBossOmenUnveilProb(bossElig, combinedElig, targetIds)
+        : exactThreeChoiceUnveilProb(combinedElig, targetIds);
     if (hasEchoes) p3 = 1.0 - (1.0 - p3) ** 2;
     let tw = 0;
     let hw = 0;
     const mt: ModEntry[] = [];
-    for (const [m, w] of elig) {
+    for (const [m, w] of combinedElig) {
       tw += w;
       if (targetIds.has(m.modId)) {
         hw += w;
         mt.push(m);
       }
     }
-    return { p3, tw, hw, mt };
+    const conf: WeightConfidence =
+      bossElig !== null &&
+      bossElig.length === 1 &&
+      bossElig[0] !== undefined &&
+      targetIds.has(bossElig[0][0].modId)
+        ? "exact_deterministic"
+        : "empirical_estimate";
+    return { p3, tw, hw, mt, conf };
   };
 
   if (hasAbyssMark(state)) {
@@ -315,7 +362,7 @@ function evalBoneAction(
       eligiblePoolWeight: u.tw,
       targetWeight: u.hw,
       matchingTiers: u.mt,
-      weightConfidence: conf,
+      weightConfidence: u.conf,
       notes: `Replaces Mark of the Abyssal Lord + 3-choice unveil${hasEchoes ? " + Echoes" : ""}`,
       whittling: null,
     };
@@ -325,12 +372,13 @@ function evalBoneAction(
   if (sideCon === "suffix" && !hasOpenSuffix(state, "RARE")) needsRem = true;
   if (needsRem) {
     const rem = eng.removableIndices(state, { sideConstraint: sideCon });
-    if (rem.length === 0) return zeroEval(lever, omens, "No removable mods", conf);
+    if (rem.length === 0) return zeroEval(lever, omens, "No removable mods", "empirical_estimate");
     let pAcc = 0;
     let collat = 0;
     let tw = 0;
     let hw = 0;
     let mt: ModEntry[] = [];
+    let conf: WeightConfidence = "empirical_estimate";
     for (const idx of rem) {
       if (prot.has(state.mods[idx]?.modId ?? "")) {
         collat += 1.0 / rem.length;
@@ -342,6 +390,7 @@ function evalBoneAction(
       tw = u.tw;
       hw = u.hw;
       mt = u.mt;
+      conf = u.conf;
       pAcc += (1.0 / rem.length) * u.p3;
     }
     return {
@@ -366,7 +415,7 @@ function evalBoneAction(
     eligiblePoolWeight: u.tw,
     targetWeight: u.hw,
     matchingTiers: u.mt,
-    weightConfidence: conf,
+    weightConfidence: u.conf,
     notes: `3-choice unveil (floor=${floor})`,
     whittling: null,
   };
@@ -391,7 +440,7 @@ export function evaluateActionImpl(
       `${lever.name} has max item level ${lever.maxItemLevel}, got ilvl=${state.ilvl}`,
     );
   }
-  const p = parseOmens(omenEntries);
+  const p = validateAndParseOmens(lever, omenEntries, state.base.poe2dbSlug);
   const floor = lever.minModLevelFloor ?? 1;
 
   if (

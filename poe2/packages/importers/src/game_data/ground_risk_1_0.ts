@@ -123,7 +123,7 @@ const RAW_RISK_1_0_TABLE: Readonly<Record<string, CompactRiskEntry>> = {
     "0.5.0 max-1 Crafted mod & fractured slot occupation rule is a primary crafting balance lever.",
     "pob2 craft inspect on dual-crafted fixture in 1.0",
   ],
-  // MEDIUM (22)
+  // MEDIUM (24)
   quality_multiplicative_more: [
     "MEDIUM",
     ["S3"],
@@ -255,6 +255,18 @@ const RAW_RISK_1_0_TABLE: Readonly<Record<string, CompactRiskEntry>> = {
     ["S3"],
     "Vaal Temple / Incursion crafting orbs may shift drop sources or outcomes in 1.0.",
     "Verify Architect's Orb / Vaal Cultivation entries in 1.0",
+  ],
+  crafting_desecration_mixed_unveil_pool: [
+    "MEDIUM",
+    ["S3"],
+    "Unomened desecration unveil pool (normal + desecrated) and boss-omen 1-of-3 guarantee may be retuned in 1.0.",
+    "pob2 craft odds --base <B> --lever 'Ancient Collarbone' --omen omen_of_dextral_necromancy",
+  ],
+  crafting_jewellery_catalyst_quality_window: [
+    "MEDIUM",
+    ["S3"],
+    "Catalyst quality caps (+20% Maximum Quality), the 40% ceiling and Catalysing-Omen weight boost/consumption are balance levers.",
+    "Verify catalyst/quality rules and Essence of the Breach in 1.0",
   ],
   // LOW (13)
   damage_conversion_two_step: [

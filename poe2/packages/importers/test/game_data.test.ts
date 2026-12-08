@@ -91,13 +91,13 @@ describe("@pob4agents/importers game_data, ground (<15ms), #40 data, #20 compani
     }
   });
 
-  it("loads SSOT mechanics_facts.json and executes warm groundQuery in <15ms with #38 1.0 risk hook", () => {
+  it("loads SSOT mechanics_facts.json (57 cards) and executes warm groundQuery in <15ms with #38 1.0 risk hook", () => {
     const store = new GameDataStore();
     const index = store.getFactCardIndex();
-    assert.ok(index.cards.length >= 55);
+    assert.ok(index.cards.length >= 57, `expected >= 57 SSOT cards, got ${index.cards.length}`);
 
     const summary = getGround10RiskSummary();
-    assert.ok(summary.total >= 55);
+    assert.ok(summary.total >= 57);
     assert.equal(summary.total, index.cards.length);
     assert.equal(summary.high, 16);
 

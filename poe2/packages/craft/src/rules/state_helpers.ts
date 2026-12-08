@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type {
+  AffixSide,
   BaseItemEntry,
   CraftingMod,
   CraftingState,
@@ -128,6 +129,7 @@ export function craftingModFromEntry(
     readonly fractured?: boolean;
     readonly isCrafted?: boolean;
     readonly isDesecrated?: boolean;
+    readonly affixSide?: AffixSide;
   },
 ): CraftingMod {
   const isMark =
@@ -145,7 +147,7 @@ export function craftingModFromEntry(
     modType: entry.modType,
     familyId: entry.familyId,
     families: entry.families,
-    affixSide: entry.affixSide,
+    affixSide: options?.affixSide ?? entry.affixSide,
     displayTier: entry.displayTier,
     requiredLevel: entry.requiredLevel,
     statText: entry.statText,

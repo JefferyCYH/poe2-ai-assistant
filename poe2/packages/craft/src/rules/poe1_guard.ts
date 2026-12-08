@@ -44,6 +44,7 @@ function makeLever(
     readonly minModLevelFloor?: number | null;
     readonly omenSideConstraint?: AffixSide | null;
     readonly omenBossConstraint?: string | null;
+    readonly description?: string;
   },
 ): LeverEntry {
   return {
@@ -58,7 +59,7 @@ function makeLever(
     omenSideConstraint: opts?.omenSideConstraint ?? null,
     omenBossConstraint: opts?.omenBossConstraint ?? null,
     forcedMods: {},
-    description: "",
+    description: opts?.description ?? "",
   };
 }
 
@@ -261,6 +262,47 @@ function buildOmenAndBoneLevers(): LeverEntry[] {
     }),
     makeLever("ancient_collarbone", "Ancient Collarbone", "bone", true, "rare->desecrated", {
       minModLevelFloor: CRAFT_VERSION_RULES.currencyMinModLevelFloors.bone.ancient,
+    }),
+    makeLever("preserved_cranium", "Preserved Cranium", "bone", true, "rare->desecrated", {
+      minModLevelFloor: CRAFT_VERSION_RULES.currencyMinModLevelFloors.bone.preserved,
+    }),
+    makeLever("preserved_vertebrae", "Preserved Vertebrae", "bone", true, "rare->desecrated", {
+      minModLevelFloor: CRAFT_VERSION_RULES.currencyMinModLevelFloors.bone.preserved,
+    }),
+    makeLever("altered_collarbone", "Altered Collarbone", "bone", true, "rare->desecrated", {
+      minModLevelFloor: CRAFT_VERSION_RULES.currencyMinModLevelFloors.bone.ancient,
+      description: "0.5.5 Vaal-altered jewellery desecration bone.",
+    }),
+    makeLever("architects_orb", "Architect's Orb", "temple", true, "corrupted->double_corrupt", {
+      description:
+        "0.5.4+ Vaal Temple currency: double-corrupts an item with Vaal Temple outcomes.",
+    }),
+    makeLever("kamasa_orb_of_sacrifice", "Kamasa's Orb of Sacrifice", "temple", true, "corrupted", {
+      description: "0.5.5 Vaal Temple sacrifice orb: removes a random mod to upgrade corruption.",
+    }),
+    makeLever("yaomac_orb_of_sacrifice", "Yaomac's Orb of Sacrifice", "temple", true, "corrupted", {
+      description: "0.5.5 Vaal Temple sacrifice orb: removes a random mod to upgrade corruption.",
+    }),
+    makeLever("kopec_orb_of_sacrifice", "Kopec's Orb of Sacrifice", "temple", true, "corrupted", {
+      description: "0.5.5 Vaal Temple sacrifice orb: removes a random mod to upgrade corruption.",
+    }),
+    makeLever("yugul_orb_of_sacrifice", "Yugul's Orb of Sacrifice", "temple", true, "corrupted", {
+      description: "0.5.5 Vaal Temple sacrifice orb: removes a random mod to upgrade corruption.",
+    }),
+    makeLever("vaal_catalysing_infuser", "Vaal Catalysing Infuser", "temple", true, "rare", {
+      description: "0.5.5 Vaal Temple catalyst infuser for jewellery quality crafting.",
+    }),
+    makeLever("blazing_flux", "Blazing Flux", "flux", true, "rare", {
+      description: "0.5.5.5 Fire-aligned crafting flux.",
+    }),
+    makeLever("chilling_flux", "Chilling Flux", "flux", true, "rare", {
+      description: "0.5.5.5 Cold-aligned crafting flux.",
+    }),
+    makeLever("crackling_flux", "Crackling Flux", "flux", true, "rare", {
+      description: "0.5.5.5 Lightning-aligned crafting flux.",
+    }),
+    makeLever("void_flux", "Void Flux", "flux", true, "rare", {
+      description: "0.5.5.5 Chaos/Void-aligned crafting flux.",
     }),
     ...Object.values(CRAFT_VERSION_RULES.disabledLegacyCurrencies)
       .filter((entry) => entry.removedInPatch.startsWith("removed_"))

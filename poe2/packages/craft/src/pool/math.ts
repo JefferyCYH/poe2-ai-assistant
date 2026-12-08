@@ -158,6 +158,146 @@ export function exactThreeChoiceUnveilProb(
   return Math.max(0.0, Math.min(1.0, 1.0 - pAllMiss));
 }
 
+/** Exact probability that >=1 of 2 without-replacement draws from `eligible` hits `targetModIds`. */
+function exactTwoChoiceUnveilProb(
+  eligible: ReadonlyArray<readonly [ModEntry, number]>,
+  targetModIds: ReadonlySet<string>,
+): number {
+  let totalW = 0;
+  let hitW = 0;
+  let missCount = 0;
+  const misses: number[] = [];
+  for (const [m, w] of eligible) {
+    if (w <= 0) continue;
+    totalW += w;
+    if (targetModIds.has(m.modId)) {
+      hitW += w;
+    } else {
+      missCount += 1;
+      misses.push(w);
+    }
+  }
+  if (totalW <= 0 || hitW <= 0) return 0.0;
+  if (missCount < 2) return 1.0;
+  const missSum = totalW - hitW;
+  let pAllMiss = 0.0;
+  for (const wi of misses) {
+    const rem1 = totalW - wi;
+    const remMiss = missSum - wi;
+    if (rem1 > 0 && remMiss > 0) {
+      pAllMiss += (wi / totalW) * (remMiss / rem1);
+    }
+  }
+  return Math.max(0.0, Math.min(1.0, 1.0 - pAllMiss));
+}
+
+/**
+ * Exact PoE2 Boss Omen 3-choice unveil probability:
+ * - Slot 1 draws 1 guaranteed mod from `bossPool` (the Boss's exclusive desecrated pool).
+ * - Slots 2 & 3 draw 2 mods without replacement from `combinedPool \ {slot1}`.
+ */
+export function exactBossOmenUnveilProb(
+  bossPool: ReadonlyArray<readonly [ModEntry, number]>,
+  combinedPool: ReadonlyArray<readonly [ModEntry, number]>,
+  targetModIds: ReadonlySet<string>,
+): number {
+  let bossTotW = 0;
+  for (const [, w] of bossPool) {
+    if (w > 0) bossTotW += w;
+  }
+  if (bossTotW <= 0) {
+    return exactThreeChoiceUnveilProb(combinedPool, targetModIds);
+  }
+  let pHit = 0.0;
+  for (const [m1, w1] of bossPool) {
+    if (w1 <= 0) continue;
+    const p1 = w1 / bossTotW;
+    if (targetModIds.has(m1.modId)) {
+      pHit += p1;
+      continue;
+    }
+    const remPool = combinedPool.filter(([m]) => m.modId !== m1.modId);
+    const p2 = exactTwoChoiceUnveilProb(remPool, targetModIds);
+    pHit += p1 * p2;
+  }
+  return Math.max(0.0, Math.min(1.0, pHit));
+}
+
+/**
+ * Exact 2-draw Exalted Orb probability (Omen of Greater Exaltation) accounting for:
+ * - remaining open prefix/suffix slot caps (if totalOpen <= 1, only 1 draw occurs),
+ * - family-blocking after draw 1 (drawing any tier of a family blocks the whole family on draw 2),
+ * - side saturation after draw 1 (if openP === 1 and draw 1 hits prefix, draw 2 is suffix-only).
+ */
+export function exactTwoDrawAddProb(
+  eligible: ReadonlyArray<readonly [ModEntry, number]>,
+  targetModIds: ReadonlySet<string>,
+  openPrefixes: number,
+  openSuffixes: number,
+): number {
+  let totW = 0;
+  let hitW = 0;
+  let prefW = 0;
+  let suffW = 0;
+  let hitPrefW = 0;
+  let hitSuffW = 0;
+  const famStats = new Map<string, { side: AffixSide; tot: number; hit: number }>();
+
+  for (const [m, w] of eligible) {
+    if (w <= 0) continue;
+    totW += w;
+    const isHit = targetModIds.has(m.modId);
+    if (isHit) hitW += w;
+    if (m.affixSide === "prefix") {
+      prefW += w;
+      if (isHit) hitPrefW += w;
+    } else if (m.affixSide === "suffix") {
+      suffW += w;
+      if (isHit) hitSuffW += w;
+    }
+    const prev = famStats.get(m.familyId);
+    if (prev !== undefined) {
+      prev.tot += w;
+      if (isHit) prev.hit += w;
+    } else {
+      famStats.set(m.familyId, {
+        side: m.affixSide,
+        tot: w,
+        hit: isHit ? w : 0,
+      });
+    }
+  }
+  if (totW <= 0 || hitW <= 0) return 0.0;
+  const p1 = hitW / totW;
+  const effOpenP = Math.max(0, openPrefixes);
+  const effOpenS = Math.max(0, openSuffixes);
+  if (effOpenP + effOpenS <= 1) {
+    return p1;
+  }
+
+  let pHitOn2 = 0.0;
+  for (const { side, tot, hit } of famStats.values()) {
+    const missW = tot - hit;
+    if (missW <= 0) continue;
+    let remTot: number;
+    let remHit: number;
+    if (side === "prefix" && effOpenP === 1) {
+      remTot = suffW;
+      remHit = hitSuffW;
+    } else if (side === "suffix" && effOpenS === 1) {
+      remTot = prefW;
+      remHit = hitPrefW;
+    } else {
+      remTot = totW - tot;
+      remHit = hitW - hit;
+    }
+    if (remTot > 0 && remHit > 0) {
+      pHitOn2 += (missW / totW) * (remHit / remTot);
+    }
+  }
+  return Math.max(0.0, Math.min(1.0, p1 + pHitOn2));
+}
+
 const FILLER_TOKENS: ReadonlySet<string> = new Set([
   "to",
   "of",

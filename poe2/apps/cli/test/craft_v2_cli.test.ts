@@ -97,6 +97,61 @@ describe("@pob4agents/pob2-cli craft plan-v2 / next-v2 standalone alternative", 
     }
   });
 
+  it("charges --catalyst-refill-cost on Catalysing Exaltation routes instead of a hardcoded 8 Ex", async () => {
+    const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), "pob2-craft-v2-refill-"));
+    try {
+      const env = {
+        POB2_RUNTIME_DIR: runtimeDir,
+        POB2_OFFLINE: "1",
+        POB2_NO_CHANGELOG_NOTICE: "1",
+      };
+      const expectedFor = async (extra: readonly string[]): Promise<number> => {
+        const res = await captureCli(
+          [
+            "craft",
+            "plan-v2",
+            "--base",
+            "Amethyst Ring",
+            "--ilvl",
+            "82",
+            "--want",
+            "T1 maximum Mana",
+            "--want",
+            "T1 Cast Speed",
+            "--sims",
+            "40",
+            "--seed",
+            "7",
+            ...extra,
+            "--json",
+          ],
+          { env },
+        );
+        assert.equal(res.code, 0, res.stderr || res.stdout);
+        const parsed: unknown = JSON.parse(res.stdout);
+        assert.equal(isRecord(parsed) && Array.isArray(parsed.routes), true);
+        if (!isRecord(parsed) || !Array.isArray(parsed.routes)) return Number.NaN;
+        const prof = parsed.routes.find(
+          (r) => isRecord(r) && r.profileId === parsed.recommendedProfile,
+        );
+        return isRecord(prof) && typeof prof.expectedCostEx === "number"
+          ? prof.expectedCostEx
+          : Number.NaN;
+      };
+      const baseline = await expectedFor([]);
+      const free = await expectedFor(["--catalyst-refill-cost", "0"]);
+      const pricey = await expectedFor(["--catalyst-refill-cost", "20"]);
+      assert.ok(Number.isFinite(baseline) && Number.isFinite(free) && Number.isFinite(pricey));
+      assert.ok(free < baseline, `free refill (${free}) must undercut the default (${baseline})`);
+      assert.ok(
+        pricey > baseline,
+        `pricey refill (${pricey}) must exceed the default (${baseline})`,
+      );
+    } finally {
+      fs.rmSync(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
   it("runs craft next-v2 on a pasted magic item with custom --jackpot-file and rejects bad --step-gate", async () => {
     const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), "pob2-craft-next-v2-"));
     try {
@@ -204,7 +259,7 @@ describe("@pob4agents/pob2-cli craft plan-v2 / next-v2 standalone alternative", 
           "--want",
           "+2 to Level of all Spell Skills",
           "--buy-price",
-          "3500",
+          "1200",
           "--fractured-buyout",
           "800",
           "--fractured-target",
@@ -236,7 +291,7 @@ describe("@pob4agents/pob2-cli craft plan-v2 / next-v2 standalone alternative", 
           "--want",
           "+2 to Level of all Spell Skills",
           "--buy-price",
-          "3500",
+          "1200",
           "--fractured-buyout",
           "800",
           "--sims",

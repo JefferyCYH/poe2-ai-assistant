@@ -23,6 +23,7 @@ import {
   resolveDefaultLeagueForRealm,
 } from "../trade/helpers.js";
 import { autoTargetForPlan } from "./auto_target.js";
+import { runCraftEmulateCommand } from "./emulate_cmd.js";
 import {
   formatCraftPlanMarkdown,
   formatInspectMarkdown,
@@ -36,6 +37,7 @@ import {
   runCraftSweetspotCommand,
 } from "./m2_m3.js";
 import { handleCraftOmens, runCraftBasePriceCommand } from "./omens_price.js";
+import { runCraftVerifyPlaybookCommand } from "./playbook_cmd.js";
 import { runCraftNextV2Command, runCraftPlanV2Command } from "./ssp_v2_cmd.js";
 
 async function handleCraftOdds(ctx: CliCommandContext, args: readonly string[]): Promise<number> {
@@ -44,7 +46,17 @@ async function handleCraftOdds(ctx: CliCommandContext, args: readonly string[]):
     args,
     {
       booleans: ["--outcomes", "--clipboard"],
-      strings: ["--base", "--ilvl", "--lever", "--text", "--file", "--realm", "--league"],
+      strings: [
+        "--base",
+        "--ilvl",
+        "--lever",
+        "--quality",
+        "--catalyst",
+        "--text",
+        "--file",
+        "--realm",
+        "--league",
+      ],
       multiples: ["--want", "--omen", "--exclude"],
     },
     "craft odds",
@@ -77,6 +89,13 @@ async function handleCraftOdds(ctx: CliCommandContext, args: readonly string[]):
       max: 100,
       fallback: 82,
     }) ?? 82;
+  const qualityArg = parseIntFlag(parsed.strings.get("--quality"), "--quality", {
+    min: 0,
+    max: 40,
+  });
+  const catalystArgRaw = parsed.strings.get("--catalyst")?.trim().toLowerCase();
+  const catalystArg =
+    catalystArgRaw !== undefined && catalystArgRaw.length > 0 ? catalystArgRaw : undefined;
   const lever = parsed.strings.get("--lever");
   const omens = parsed.multiples.get("--omen") ?? [];
   const excluded = parsed.multiples.get("--exclude") ?? [];
@@ -108,7 +127,11 @@ async function handleCraftOdds(ctx: CliCommandContext, args: readonly string[]):
       : createCraftingState(engine.resolveBase(baseName), ilvl, {
           rarity:
             lever !== undefined ? defaultRarityForLever(engine.resolveLever(lever)) : "NORMAL",
+          ...(qualityArg !== undefined ? { quality: qualityArg } : {}),
+          ...(catalystArg !== undefined ? { catalystTag: catalystArg } : {}),
         });
+  if (qualityArg !== undefined) state.quality = qualityArg;
+  if (catalystArg !== undefined) state.catalystTag = catalystArg;
   // After the input is read, so a missing --file is reported before an unknown --base.
   const stale = staleBaseFields(engine, baseName);
 
@@ -496,13 +519,17 @@ async function handleCraftGroup(ctx: CliCommandContext): Promise<number> {
       return handleCraftOmens(ctx, rest);
     case "base-price":
       return runCraftBasePriceCommand(ctx, rest);
+    case "verify-playbook":
+      return runCraftVerifyPlaybookCommand(ctx, rest);
+    case "emulate":
+      return runCraftEmulateCommand(ctx, rest);
     default:
       throw new AppError(
         "POE2-INVALID-ARGS",
         "InvalidArgs",
         sub === undefined
-          ? "Missing craft subcommand. Expected one of: inspect, odds, plan, plan-v2, next, next-v2, sweetspot, buy-vs-craft, for-slot, omens, base-price."
-          : `Unknown craft subcommand '${echoArg(sub)}'. Expected one of: inspect, odds, plan, plan-v2, next, next-v2, sweetspot, buy-vs-craft, for-slot, omens, base-price.`,
+          ? "Missing craft subcommand. Expected one of: inspect, odds, plan, plan-v2, next, next-v2, sweetspot, buy-vs-craft, for-slot, omens, base-price, verify-playbook, emulate."
+          : `Unknown craft subcommand '${echoArg(sub)}'. Expected one of: inspect, odds, plan, plan-v2, next, next-v2, sweetspot, buy-vs-craft, for-slot, omens, base-price, verify-playbook, emulate.`,
         { exitCode: EXIT_CODES.INVALID_ARGS },
       );
   }
@@ -512,9 +539,9 @@ export function registerCraftCommands(registry: CliCommandRegistry): void {
   registry.register({
     name: "craft",
     summary:
-      "PoE2 0.5.5+ crafting inspector, odds, MDP planner, Buy-vs-Craft (#23), ilvl sweetspot, and craft for-slot M3 (#18).",
+      "PoE2 0.5.5+ crafting inspector, odds, MDP/SSP-v2 planner, Buy-vs-Craft (#23), playbook verifier, and emulator.",
     usage:
-      "<inspect|odds|plan|plan-v2|next|next-v2|sweetspot|buy-vs-craft|for-slot|omens|base-price> [options]",
+      "<inspect|odds|plan|plan-v2|next|next-v2|sweetspot|buy-vs-craft|for-slot|omens|base-price|verify-playbook|emulate> [options]",
     subcommands: [
       {
         name: "inspect",
@@ -581,6 +608,20 @@ export function registerCraftCommands(registry: CliCommandRegistry): void {
         usage: "--base <Base> [--realm intl|tw|cn] --league <L>",
         summary:
           "Live securable price of a normal base; a status instead of a guess when unreadable.",
+      },
+      {
+        name: "verify-playbook",
+        usage:
+          "(--file <playbook.json> | --text '<json>') [--sims 1000] [--seed 42] [--compare-v2]",
+        summary:
+          "Validate 0.5.5+ legality and Monte Carlo verify a custom JSON crafting flowchart with per-step cost attribution.",
+      },
+      {
+        name: "emulate",
+        usage:
+          "<start|hover|apply|inspect> [--session <path>] [--base <B>] [--lever <L>] [--omen <O>...]",
+        summary:
+          "Stateful offline crafting workbench: start, non-mutating hover (removal/whittling preview), apply, and inspect.",
       },
     ],
     handler: handleCraftGroup,
