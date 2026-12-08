@@ -5,6 +5,54 @@
  */
 export const CLIENT_APP_JS = `"use strict";
 (function () {
+  function clearChildren(el) {
+    while (el.firstChild) el.removeChild(el.firstChild);
+  }
+
+  function appendStatNum(parent, value) {
+    var span = document.createElement("span");
+    span.className = "stat-num";
+    span.textContent = String(value);
+    parent.appendChild(span);
+  }
+
+  function renderStatsLine(stats, shown, total, gateShown, lang) {
+    clearChildren(stats);
+    if (lang === "en") {
+      if (shown < total) {
+        stats.appendChild(document.createTextNode("Showing "));
+        appendStatNum(stats, shown);
+        stats.appendChild(document.createTextNode(" of "));
+        appendStatNum(stats, total);
+        stats.appendChild(document.createTextNode(" entries \u00B7 "));
+        appendStatNum(stats, gateShown);
+        stats.appendChild(document.createTextNode(" critical"));
+      } else {
+        stats.appendChild(document.createTextNode("Total "));
+        appendStatNum(stats, total);
+        stats.appendChild(document.createTextNode(" entries \u00B7 "));
+        appendStatNum(stats, gateShown);
+        stats.appendChild(document.createTextNode(" critical"));
+      }
+      return;
+    }
+    if (shown < total) {
+      stats.appendChild(document.createTextNode("当前显示 "));
+      appendStatNum(stats, shown);
+      stats.appendChild(document.createTextNode(" / "));
+      appendStatNum(stats, total);
+      stats.appendChild(document.createTextNode(" 条 \u00B7 "));
+      appendStatNum(stats, gateShown);
+      stats.appendChild(document.createTextNode(" 条关键避坑"));
+    } else {
+      stats.appendChild(document.createTextNode("共 "));
+      appendStatNum(stats, total);
+      stats.appendChild(document.createTextNode(" 条 \u00B7 "));
+      appendStatNum(stats, gateShown);
+      stats.appendChild(document.createTextNode(" 条关键避坑"));
+    }
+  }
+
   function initBrowseFilters() {
     var form = document.getElementById("cookbook-filter-form");
     var list = document.getElementById("entries-list");
@@ -28,6 +76,7 @@ export const CLIENT_APP_JS = `"use strict";
       var patchVal = patchSel ? patchSel.value : "";
       var statusVal = statusSel ? statusSel.value : "";
       var shown = 0;
+      var gateShown = 0;
 
       for (var i = 0; i < cards.length; i += 1) {
         var card = cards[i];
@@ -46,16 +95,20 @@ export const CLIENT_APP_JS = `"use strict";
           }
         }
         card.hidden = !ok;
-        if (ok) shown += 1;
+        if (ok) {
+          shown += 1;
+          if (card.getAttribute("data-severity") === "gate") {
+            gateShown += 1;
+          }
+        }
       }
 
-      var total = stats.getAttribute("data-total") || String(cards.length);
-      var active = stats.getAttribute("data-active") || "0";
+      var totalAttr = Number(stats.getAttribute("data-total"));
+      var total = Number.isFinite(totalAttr) && totalAttr > 0 ? totalAttr : cards.length;
       var lang = stats.getAttribute("data-lang") || "zh";
-      stats.textContent =
-        lang === "en"
-          ? "Showing " + shown + " of " + total + " entries (" + active + " active)"
-          : "当前显示 " + shown + " / " + total + " 条机制（其中 " + active + " 条生效中）";
+      stats.setAttribute("data-gate", String(gateShown));
+      renderStatsLine(stats, shown, total, gateShown, lang);
+      list.hidden = shown === 0;
       if (emptyBanner) emptyBanner.hidden = shown > 0;
     }
 
@@ -64,10 +117,6 @@ export const CLIENT_APP_JS = `"use strict";
     if (sevSel) sevSel.addEventListener("change", applyFilter);
     if (patchSel) patchSel.addEventListener("change", applyFilter);
     if (statusSel) statusSel.addEventListener("change", applyFilter);
-  }
-
-  function clearChildren(el) {
-    while (el.firstChild) el.removeChild(el.firstChild);
   }
 
   function splitCsv(raw) {
@@ -85,7 +134,15 @@ export const CLIENT_APP_JS = `"use strict";
     var fd = new FormData(form);
     if (mode === "prefill") {
       var rawPrefill = fd.get("_prefill_payload");
-      var parsed = typeof rawPrefill === "string" ? JSON.parse(rawPrefill) : {};
+      var parsed;
+      try {
+        parsed = typeof rawPrefill === "string" ? JSON.parse(rawPrefill) : {};
+      } catch (_prefillErr) {
+        throw new Error("PREFILL_PARSE_ERROR");
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("PREFILL_PARSE_ERROR");
+      }
       parsed._form_token = typeof fd.get("_form_token") === "string" ? fd.get("_form_token") : "";
       parsed.website_url = typeof fd.get("website_url") === "string" ? fd.get("website_url") : "";
       parsed.lang = typeof fd.get("lang") === "string" ? fd.get("lang") : "zh";
@@ -101,18 +158,25 @@ export const CLIENT_APP_JS = `"use strict";
     if (passives.length > 0) triggers.passives = passives;
     var allOfRaw = fd.get("triggers_all_of");
     if (typeof allOfRaw === "string" && allOfRaw.trim().length > 0) {
-      triggers.all_of = JSON.parse(allOfRaw.trim());
+      try {
+        triggers.all_of = JSON.parse(allOfRaw.trim());
+      } catch (_allOfErr) {
+        throw new Error("ALL_OF_PARSE_ERROR");
+      }
     }
 
+    var severityVal = fd.get("severity");
+    var isGateSeverity = severityVal === "gate";
     var payload = { triggers: triggers };
-    var skip = {
-      triggers_skills: true,
-      triggers_items: true,
-      triggers_passives: true,
-      triggers_all_of: true,
-    };
+    var skip = Object.create(null);
+    skip.triggers_skills = true;
+    skip.triggers_items = true;
+    skip.triggers_passives = true;
+    skip.triggers_all_of = true;
+
     fd.forEach(function (val, key) {
       if (skip[key] || typeof val !== "string") return;
+      if (key === "gate_question_zh" && !isGateSeverity) return;
       if (
         (key === "entity_name_en" ||
           key === "entity_name_zh" ||
@@ -129,6 +193,11 @@ export const CLIENT_APP_JS = `"use strict";
     return payload;
   }
 
+  function focusResultBox(resultBox) {
+    resultBox.setAttribute("tabindex", "-1");
+    resultBox.focus();
+  }
+
   function initSubmitForm() {
     var form = document.getElementById("cookbook-submit-form");
     var resultBox = document.getElementById("submit-result");
@@ -137,12 +206,13 @@ export const CLIENT_APP_JS = `"use strict";
 
     var severitySel = document.getElementById("severity");
     var gateInput = document.getElementById("gate_question_zh");
+    var gateGroup = document.getElementById("gate-question-group");
     function syncGateRequired() {
       if (!severitySel || !gateInput) return;
       var isGate = severitySel.value === "gate";
       gateInput.required = isGate;
-      if (!isGate) {
-        gateInput.value = "";
+      if (gateGroup) {
+        gateGroup.classList.toggle("is-optional-dim", !isGate);
       }
     }
     if (severitySel && gateInput) {
@@ -158,16 +228,25 @@ export const CLIENT_APP_JS = `"use strict";
       var payload;
       try {
         payload = buildJsonPayloadFromForm(form);
-      } catch (_err) {
+      } catch (err) {
         clearChildren(resultBox);
         resultBox.hidden = false;
         resultBox.className = "alert alert-err";
         var parseP = document.createElement("p");
-        parseP.textContent =
-          lang === "en"
-            ? "Invalid JSON in triggers.all_of field."
-            : "联动触发器 triggers.all_of 字段不是合法 JSON。";
+        var errCode = err && typeof err.message === "string" ? err.message : "";
+        if (errCode === "PREFILL_PARSE_ERROR") {
+          parseP.textContent =
+            lang === "en"
+              ? "Pre-filled submission payload could not be parsed. Please reload the link or use the blank form."
+              : "预填投稿数据解析失败，请重新打开预填链接或改用空白表单。";
+        } else {
+          parseP.textContent =
+            lang === "en"
+              ? "Invalid JSON in triggers.all_of field."
+              : "联动触发器 triggers.all_of 字段不是合法 JSON。";
+        }
         resultBox.appendChild(parseP);
+        focusResultBox(resultBox);
         return;
       }
 
@@ -180,13 +259,37 @@ export const CLIENT_APP_JS = `"use strict";
         body: JSON.stringify(payload),
       })
         .then(function (resp) {
-          return resp.json().then(function (body) {
-            return { ok: resp.ok, body: body };
+          var contentType = (resp.headers.get("content-type") || "").toLowerCase();
+          return resp.text().then(function (rawText) {
+            var parsedBody = null;
+            if (contentType.indexOf("application/json") !== -1 || rawText.trim().charAt(0) === "{") {
+              try {
+                parsedBody = JSON.parse(rawText);
+              } catch (_jsonErr) {
+                parsedBody = null;
+              }
+            }
+            return { ok: resp.ok, status: resp.status, body: parsedBody, nonJson: parsedBody === null };
           });
         })
         .then(function (res) {
           clearChildren(resultBox);
           resultBox.hidden = false;
+          if (res.nonJson) {
+            resultBox.className = "alert alert-err";
+            var nonJsonP = document.createElement("p");
+            nonJsonP.textContent =
+              lang === "en"
+                ? "Unexpected server response (HTTP " +
+                  res.status +
+                  "). Security challenge may have expired or service is temporarily unavailable; please reload and retry."
+                : "服务器返回了非 JSON 响应（HTTP " +
+                  res.status +
+                  "），可能是安全校验过期或服务暂时不可用，请刷新页面后重试。";
+            resultBox.appendChild(nonJsonP);
+            focusResultBox(resultBox);
+            return;
+          }
           var body = res.body || {};
           if (res.ok && body.ok) {
             resultBox.className = "alert alert-ok";
@@ -210,6 +313,7 @@ export const CLIENT_APP_JS = `"use strict";
               resultBox.appendChild(p3);
             }
             form.hidden = true;
+            focusResultBox(resultBox);
           } else {
             resultBox.className = "alert alert-err";
             var errP = document.createElement("p");
@@ -247,6 +351,7 @@ export const CLIENT_APP_JS = `"use strict";
             if (count > 0) {
               resultBox.appendChild(list);
             }
+            focusResultBox(resultBox);
           }
         })
         .catch(function () {
@@ -259,6 +364,7 @@ export const CLIENT_APP_JS = `"use strict";
               ? "Network error while submitting. Please retry."
               : "网络异常，提交失败，请稍后重试。";
           resultBox.appendChild(errP);
+          focusResultBox(resultBox);
         })
         .finally(function () {
           submitBtn.disabled = false;

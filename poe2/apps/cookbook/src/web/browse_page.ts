@@ -36,7 +36,33 @@ function renderSourceItem(src: LoadedCookbookEntry["frontmatter"]["sources"][num
   return `<li><code>${escapeHtml(src.type)}</code>: ${refHtml}${noteHtml}</li>`;
 }
 
-function renderEntryCard(entry: LoadedCookbookEntry, lang: UiLang): string {
+function renderStatusMarker(status: CookbookEntryStatus, lang: UiLang): string {
+  if (status === "active") {
+    return "";
+  }
+  const label = formatStatusLabel(status, lang);
+  const cls = status === "needs_reverify" ? "entry-status-reverify" : "entry-status-muted";
+  return `<span class="${cls}">${escapeHtml(label)}</span>`;
+}
+
+function formatEntryIndex(index: number): string {
+  return String(index + 1).padStart(2, "0");
+}
+
+function renderStatsHtml(shown: number, total: number, gateShown: number, lang: UiLang): string {
+  if (lang === "en") {
+    if (shown < total) {
+      return `Showing <span class="stat-num">${shown}</span> of <span class="stat-num">${total}</span> entries · <span class="stat-num">${gateShown}</span> critical`;
+    }
+    return `Total <span class="stat-num">${total}</span> entries · <span class="stat-num">${gateShown}</span> critical`;
+  }
+  if (shown < total) {
+    return `当前显示 <span class="stat-num">${shown}</span> / <span class="stat-num">${total}</span> 条 · <span class="stat-num">${gateShown}</span> 条关键避坑`;
+  }
+  return `共 <span class="stat-num">${total}</span> 条 · <span class="stat-num">${gateShown}</span> 条关键避坑`;
+}
+
+function renderEntryRow(entry: LoadedCookbookEntry, index: number, lang: UiLang): string {
   const s = getUiStrings(lang);
   const fm = entry.frontmatter;
   const title = lang === "en" ? fm.title : fm.title_zh;
@@ -44,42 +70,56 @@ function renderEntryCard(entry: LoadedCookbookEntry, lang: UiLang): string {
   const misconception = lang === "en" ? fm.misconception : fm.misconception_zh;
   const summary = lang === "en" ? fm.summary : fm.summary_zh;
   const gateQuestion = lang === "en" ? fm.gate_question : fm.gate_question_zh;
+  const colon = lang === "en" ? ": " : "：";
 
   const sourcesHtml = fm.sources.map((src) => renderSourceItem(src)).join("");
+  const statusHtml = renderStatusMarker(fm.status, lang);
 
   const gateBlock =
     gateQuestion !== undefined
-      ? `<div class="fact-box gate-box"><strong>${escapeHtml(s.labelGateQuestion)}</strong>${escapeHtml(gateQuestion)}</div>`
+      ? `<div class="callout callout-warn"><span class="callout-label">${escapeHtml(s.labelGateQuestion)}${colon}</span>${escapeHtml(gateQuestion)}</div>`
       : "";
 
+  const metaPrimary = `${formatCategoryLabel(fm.category, lang)} · v${fm.patch_verified}`;
+  const metaEvidence = formatEvidenceTierLabel(fm.evidence_tier, lang);
+
   return [
-    `<article class="entry-card" data-category="${escapeHtml(fm.category)}" data-severity="${escapeHtml(fm.severity)}" data-patch="${escapeHtml(fm.patch_verified)}" data-status="${escapeHtml(fm.status)}" data-search="${escapeHtml(entry.searchBlob)}">`,
-    '<div class="entry-head">',
-    `<h2 class="entry-title">${escapeHtml(title)}</h2>`,
-    `<span class="badge badge-${escapeHtml(fm.severity)}">${escapeHtml(formatSeverityLabel(fm.severity, lang))}</span>`,
-    `<span class="badge badge-${escapeHtml(fm.status)}">${escapeHtml(formatStatusLabel(fm.status, lang))}</span>`,
-    `<span class="badge badge-meta">${escapeHtml(formatCategoryLabel(fm.category, lang))}</span>`,
-    `<span class="badge badge-meta">v${escapeHtml(fm.patch_verified)}</span>`,
-    `<span class="badge badge-meta">${escapeHtml(formatEvidenceTierLabel(fm.evidence_tier, lang))}</span>`,
+    `<article class="entry-row entry-card" data-category="${escapeHtml(fm.category)}" data-severity="${escapeHtml(fm.severity)}" data-patch="${escapeHtml(fm.patch_verified)}" data-status="${escapeHtml(fm.status)}" data-search="${escapeHtml(entry.searchBlob)}">`,
+    '<aside class="entry-rail">',
+    '<div class="entry-rail-head">',
+    `<span class="entry-index">${formatEntryIndex(index)}</span>`,
+    `<span class="entry-sev entry-sev-${escapeHtml(fm.severity)}">${escapeHtml(formatSeverityLabel(fm.severity, lang))}</span>`,
+    statusHtml,
     "</div>",
-    `<div class="fact-box"><strong>${escapeHtml(s.labelMisconception)}</strong>${escapeHtml(misconception)}</div>`,
-    `<div class="fact-box"><strong>${escapeHtml(s.labelSummary)}</strong>${escapeHtml(summary)}</div>`,
+    `<p class="entry-meta-line">${escapeHtml(metaPrimary)}</p>`,
+    `<p class="entry-meta-line">${escapeHtml(metaEvidence)}</p>`,
+    "</aside>",
+    '<div class="entry-main">',
+    `<h2 class="entry-title">${escapeHtml(title)}</h2>`,
+    `<p class="entry-conclusion"><span class="inline-label inline-label-primary">${escapeHtml(s.labelSummary)}${colon}</span>${escapeHtml(summary)}</p>`,
+    `<p class="entry-misconception"><span class="inline-label inline-label-muted">${escapeHtml(s.labelMisconception)}${colon}</span>${escapeHtml(misconception)}</p>`,
     gateBlock,
     '<details class="entry-details">',
-    `<summary>${escapeHtml(s.labelDetails)}</summary>`,
-    `<div class="entry-body">`,
-    `<p class="form-hint">${escapeHtml(altTitle)} · <code>${escapeHtml(fm.slug)}</code></p>`,
+    '<summary class="details-toggle">',
+    `<span class="toggle-closed">${escapeHtml(s.labelDetailsOpen)}</span>`,
+    `<span class="toggle-open">${escapeHtml(s.labelDetailsClose)}</span>`,
+    "</summary>",
+    '<div class="entry-body">',
+    `<p class="entry-alt-meta">${escapeHtml(altTitle)} · <code>${escapeHtml(fm.slug)}</code></p>`,
     entry.bodyHtml,
-    `<h4>${escapeHtml(s.labelSources)}</h4>`,
+    `<h3 class="details-subhead">${escapeHtml(s.labelSources)}</h3>`,
     `<ul class="source-list">${sourcesHtml}</ul>`,
     '<div class="meta-footer">',
-    `<span>${escapeHtml(s.labelContributor)}: ${escapeHtml(fm.contributor)}</span>`,
-    `<span>${escapeHtml(s.labelVerifiedAt)}: ${escapeHtml(fm.verified_at)}</span>`,
+    `<span>${escapeHtml(s.labelContributor)}${colon}${escapeHtml(fm.contributor)}</span>`,
+    `<span>${escapeHtml(s.labelVerifiedAt)}${colon}${escapeHtml(fm.verified_at)}</span>`,
     "</div>",
     "</div>",
     "</details>",
+    "</div>",
     "</article>",
-  ].join("\n");
+  ]
+    .filter((line) => line.length > 0)
+    .join("\n");
 }
 
 function buildBrowseHref(lang: UiLang, query: CookbookFilterQuery): string {
@@ -141,25 +181,32 @@ export function renderBrowsePage(options: {
     ...ALL_STATUSES.map((st) => renderOption(st, formatStatusLabel(st, lang), query.status === st)),
   ].join("");
 
-  const cardsHtml =
+  const gateShown = filteredEntries.filter((entry) => entry.frontmatter.severity === "gate").length;
+  const rowsHtml = filteredEntries.map((entry, idx) => renderEntryRow(entry, idx, lang)).join("\n");
+
+  const listSectionHtml =
     filteredEntries.length > 0
-      ? filteredEntries.map((entry) => renderEntryCard(entry, lang)).join("\n")
+      ? `<section id="entries-list" class="editorial-list">${rowsHtml}</section>`
       : `<div class="alert">${escapeHtml(s.emptyState)}</div>`;
 
   const mainHtml = [
-    `<form id="cookbook-filter-form" class="filter-bar" method="GET" action="/">`,
+    "<search>",
+    `<form id="cookbook-filter-form" class="filter-strip" method="GET" action="/">`,
     lang === "en" ? '<input type="hidden" name="lang" value="en">' : "",
-    `<input type="search" id="filter-q" name="q" value="${escapeHtml(query.q ?? "")}" placeholder="${escapeHtml(s.searchPlaceholder)}" autocomplete="off">`,
+    `<input type="search" id="filter-q" name="q" value="${escapeHtml(query.q ?? "")}" placeholder="${escapeHtml(s.searchPlaceholder)}" aria-label="${escapeHtml(s.searchPlaceholder)}" autocomplete="off">`,
     `<select id="filter-category" name="category" aria-label="${escapeHtml(s.filterAllCategories)}">${categoryOptions}</select>`,
     `<select id="filter-severity" name="severity" aria-label="${escapeHtml(s.filterAllSeverities)}">${severityOptions}</select>`,
     `<select id="filter-patch" name="patch" aria-label="${escapeHtml(s.filterAllPatches)}">${patchOptions}</select>`,
     `<select id="filter-status" name="status" aria-label="${escapeHtml(s.filterAllStatuses)}">${statusOptions}</select>`,
-    `<div style="display:flex;gap:6px;"><button type="submit" class="btn btn-primary">${escapeHtml(s.filterApply)}</button><a class="btn" id="filter-reset" href="${escapeHtml(resetHref)}">${escapeHtml(s.filterReset)}</a></div>`,
+    `<div class="filter-actions"><button type="submit" class="btn btn-primary btn-compact">${escapeHtml(s.filterApply)}</button><a class="text-action" id="filter-reset" href="${escapeHtml(resetHref)}">${escapeHtml(s.filterReset)}</a></div>`,
     "</form>",
-    `<p class="stats-line" id="cookbook-stats" data-total="${catalog.counts.total}" data-active="${catalog.counts.active}" data-lang="${lang}">${escapeHtml(s.statsShowing(filteredEntries.length, catalog.counts.total, catalog.counts.active))}</p>`,
-    `<section id="entries-list">${cardsHtml}</section>`,
+    "</search>",
+    `<p class="stats-line" id="cookbook-stats" data-total="${catalog.counts.total}" data-active="${catalog.counts.active}" data-gate="${gateShown}" data-lang="${lang}">${renderStatsHtml(filteredEntries.length, catalog.counts.total, gateShown, lang)}</p>`,
+    listSectionHtml,
     `<p id="client-empty-state" class="alert" hidden>${escapeHtml(s.emptyState)}</p>`,
-  ].join("\n");
+  ]
+    .filter((line) => line.length > 0)
+    .join("\n");
 
   return renderPageShell({
     lang,

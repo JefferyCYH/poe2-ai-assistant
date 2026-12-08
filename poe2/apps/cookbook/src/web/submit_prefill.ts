@@ -2,27 +2,8 @@
 import type { CookbookOverlapWarning } from "@pob4agents/core";
 import type { CookbookSubmissionV2 } from "@pob4agents/schema";
 import { escapeHtml } from "../cookbook/markdown_html.js";
-import { renderPageShell } from "./html.js";
+import { renderPageShell, renderValidationErrorListHtml } from "./html.js";
 import { formatCategoryLabel, formatSeverityLabel, getUiStrings, type UiLang } from "./i18n.js";
-
-function renderErrorListHtml(
-  fieldErrors: Readonly<Record<string, readonly string[]>>,
-  formErrors: readonly string[],
-): string {
-  const items: string[] = [];
-  for (const err of formErrors) {
-    items.push(`<li>${escapeHtml(err)}</li>`);
-  }
-  for (const [field, msgs] of Object.entries(fieldErrors)) {
-    for (const msg of msgs) {
-      items.push(`<li><code>${escapeHtml(field)}</code>: ${escapeHtml(msg)}</li>`);
-    }
-  }
-  if (items.length === 0) {
-    return "";
-  }
-  return `<ul class="field-error-list">${items.join("")}</ul>`;
-}
 
 function renderOverlapWarningsHtml(
   warnings: readonly CookbookOverlapWarning[],
@@ -33,12 +14,12 @@ function renderOverlapWarningsHtml(
   }
   const heading =
     lang === "en"
-      ? "Potential overlap with existing Cookbook entries (confirm this reports a new-patch change/fix rather than a duplicate):"
-      : "检测到与现有机制库条目高度重叠（请确认属于新版本机制变更或修正，而非重复投稿）：";
+      ? "Potential overlap with existing entries (confirm this reports a new-patch change or correction rather than a duplicate):"
+      : "检测到与现有目录条目重叠（请确认属于新版本变更或修正，而非重复提交）：";
   const rows = warnings
     .map(
       (w) =>
-        `<li><code>${escapeHtml(w.slug)}</code> · ${escapeHtml(lang === "en" ? w.title : w.titleZh)} (patch <code>${escapeHtml(w.patchVerified)}</code>): ${escapeHtml(w.reason)}</li>`,
+        `<li><code>${escapeHtml(w.slug)}</code> · ${escapeHtml(lang === "en" ? w.title : w.titleZh)} (v${escapeHtml(w.patchVerified)}): ${escapeHtml(w.reason)}</li>`,
     )
     .join("");
   return `<div class="alert alert-warn"><strong>${escapeHtml(heading)}</strong><ul class="field-error-list">${rows}</ul></div>`;
@@ -61,118 +42,88 @@ export function renderPrefillConfirmationPage(options: {
   const { lang, formToken, submission, overlapWarnings, rawPrefillParam } = options;
   const s = getUiStrings(lang);
   const encodedParam = encodeURIComponent(rawPrefillParam);
+  const browseHref = lang === "en" ? "/?lang=en" : "/";
   const switchLangHref =
     lang === "en" ? `/submit?prefill=${encodedParam}` : `/submit?lang=en&prefill=${encodedParam}`;
   const cleanSubmitHref = lang === "en" ? "/submit?lang=en" : "/submit";
-  const heading =
-    lang === "en"
-      ? "Confirm Pre-Filled PoE2 Cookbook v2 Submission"
-      : "确认提交 PoE2 Cookbook 实测机制（只读预览卡片）";
+  const heading = lang === "en" ? "Confirm pre-filled submission" : "确认提交预填实测机制";
   const intro =
     lang === "en"
-      ? "Review all fixed v2 fields prepared by your CLI/Agent below. If everything matches your in-game test, click Confirm & Submit."
-      : "以下为 CLI / Agent 按 v2 严格规范整理好的固定字段卡片。核对无误后，点击下方「确认提交」即可入库待审。";
-  const confirmBtn = lang === "en" ? "Confirm & Submit" : "确认提交";
-  const manualLink = lang === "en" ? "Fill Manually Instead" : "改为手动填写空白表单";
+      ? "Review every field prepared from your CLI draft below. Click Confirm & submit once verified against your in-game test."
+      : "以下为按规范整理好的只读预览内容。核对与实测一致后，点击下方「确认提交」即可进入待审队列。";
+  const confirmBtn = lang === "en" ? "Confirm & submit" : "确认提交";
+  const manualLink =
+    lang === "en" ? "→\u00A0Fill blank form instead" : "→\u00A0改为手动填写空白表单";
   const triggersText = JSON.stringify(submission.triggers, null, 2);
 
   const rows: string[] = [
     renderFieldRow(
-      lang === "en" ? "Category" : "对象分类 (category)",
-      `${formatCategoryLabel(submission.category, lang)} (${submission.category})`,
+      lang === "en" ? "Category" : "对象分类",
+      formatCategoryLabel(submission.category, lang),
     ),
+    renderFieldRow(lang === "en" ? "Entity kind" : "实体类型", submission.entity_kind),
+    renderFieldRow(lang === "en" ? "English name" : "英文名称", submission.entity_name_en ?? "—"),
+    renderFieldRow(lang === "en" ? "Chinese name" : "中文名称", submission.entity_name_zh ?? "—"),
+    renderFieldRow(lang === "en" ? "Triggers" : "触发条件索引", triggersText, true),
     renderFieldRow(
-      lang === "en" ? "Entity Kind" : "实体类型 (entity_kind)",
-      submission.entity_kind,
-    ),
-    renderFieldRow(
-      lang === "en" ? "Entity Name (EN)" : "英文实体名 (entity_name_en)",
-      submission.entity_name_en ?? "—",
-    ),
-    renderFieldRow(
-      lang === "en" ? "Entity Name (ZH)" : "中文实体名 (entity_name_zh)",
-      submission.entity_name_zh ?? "—",
-    ),
-    renderFieldRow(lang === "en" ? "Triggers" : "结构化触发器 (triggers)", triggersText, true),
-    renderFieldRow(
-      lang === "en" ? "Trigger Condition" : "触发前提条件 (trigger_condition)",
+      lang === "en" ? "Trigger condition" : "触发前提条件",
       submission.trigger_condition,
     ),
-    renderFieldRow(lang === "en" ? "Game Patch" : "实测版本 (game_patch)", submission.game_patch),
+    renderFieldRow(lang === "en" ? "Tested patch" : "实测版本", submission.game_patch),
     renderFieldRow(
-      lang === "en" ? "Severity" : "建议分级 (severity)",
-      `${formatSeverityLabel(submission.severity, lang)} (${submission.severity})`,
+      lang === "en" ? "Impact level" : "影响级别",
+      formatSeverityLabel(submission.severity, lang),
     ),
   ];
 
   if (submission.gate_question_zh !== undefined) {
     rows.push(
-      renderFieldRow(
-        lang === "en" ? "Gate Question (ZH)" : "停闸确认问题 (gate_question_zh)",
-        submission.gate_question_zh,
-      ),
+      renderFieldRow(lang === "en" ? "Verify first" : "先确认问题", submission.gate_question_zh),
     );
   }
 
   rows.push(
     renderFieldRow(
-      lang === "en" ? "PoB2 Behavior" : "PoB2 当前表现 (pob_behavior)",
+      lang === "en" ? "PoB2 panel behavior" : "PoB2 面板表现",
       submission.pob_behavior,
     ),
     renderFieldRow(
-      lang === "en" ? "Actual In-Game Behavior" : "游戏内实测表现 (actual_behavior)",
+      lang === "en" ? "Actual in-game behavior" : "游戏内实测表现",
       submission.actual_behavior,
     ),
     renderFieldRow(
-      lang === "en" ? "One-Line Summary (ZH)" : "一句话中文结论 (summary_zh)",
+      lang === "en" ? "One-line summary (ZH)" : "一句话中文结论",
       submission.summary_zh,
     ),
   );
 
   if (submission.summary_en !== undefined) {
-    rows.push(
-      renderFieldRow(
-        lang === "en" ? "Summary (EN)" : "英文摘要 (summary_en)",
-        submission.summary_en,
-      ),
-    );
+    rows.push(renderFieldRow(lang === "en" ? "Summary (EN)" : "英文摘要", submission.summary_en));
   }
 
   rows.push(
+    renderFieldRow(lang === "en" ? "Evidence type" : "证据类型", submission.evidence_type),
     renderFieldRow(
-      lang === "en" ? "Evidence Type" : "证据类型 (evidence_type)",
-      submission.evidence_type,
-    ),
-    renderFieldRow(
-      lang === "en" ? "Reproduction Steps" : "复现步骤与实测数据 (repro_steps)",
+      lang === "en" ? "Reproduction steps" : "复现步骤与观测数据",
       submission.repro_steps,
       true,
     ),
   );
 
   if (submission.evidence_url !== undefined) {
-    rows.push(
-      renderFieldRow(
-        lang === "en" ? "Evidence URL" : "证据链接 (evidence_url)",
-        submission.evidence_url,
-      ),
-    );
+    rows.push(renderFieldRow(lang === "en" ? "Evidence URL" : "证据链接", submission.evidence_url));
   }
 
   if (submission.contributor !== undefined) {
-    rows.push(
-      renderFieldRow(
-        lang === "en" ? "Contributor" : "署名昵称 (contributor)",
-        submission.contributor,
-      ),
-    );
+    rows.push(renderFieldRow(lang === "en" ? "Contributor" : "署名昵称", submission.contributor));
   }
 
   const mainHtml = [
-    '<section class="form-card">',
-    `<h2>${escapeHtml(heading)}</h2>`,
-    `<p>${escapeHtml(intro)}</p>`,
-    `<div class="alert">${escapeHtml(s.submitNoLoginNote)}</div>`,
+    '<section class="editorial-sheet">',
+    `<p class="back-link-row"><a class="jump-link" href="${escapeHtml(browseHref)}">${escapeHtml(s.backToBrowse)}</a></p>`,
+    `<h2 class="page-heading">${escapeHtml(heading)}</h2>`,
+    `<p class="page-intro">${escapeHtml(intro)}</p>`,
+    `<div class="callout callout-note">${escapeHtml(s.submitNoLoginNote)}</div>`,
     renderOverlapWarningsHtml(overlapWarnings, lang),
     `<div class="prefill-grid">${rows.join("\n")}</div>`,
     '<div id="submit-result" aria-live="polite" hidden></div>',
@@ -184,10 +135,12 @@ export function renderPrefillConfirmationPage(options: {
     '<label for="website_url">Website</label>',
     '<input type="text" id="website_url" name="website_url" value="" tabindex="-1" autocomplete="off">',
     "</div>",
-    `<p><button type="submit" id="submit-btn" class="btn btn-primary">${escapeHtml(confirmBtn)}</button> <a class="btn" href="${escapeHtml(cleanSubmitHref)}">${escapeHtml(manualLink)}</a></p>`,
+    `<div class="sheet-actions"><button type="submit" id="submit-btn" class="btn btn-primary">${escapeHtml(confirmBtn)}</button><a class="jump-link" href="${escapeHtml(cleanSubmitHref)}">${escapeHtml(manualLink)}</a></div>`,
     "</form>",
     "</section>",
-  ].join("\n");
+  ]
+    .filter((line) => line.length > 0)
+    .join("\n");
 
   return renderPageShell({
     lang,
@@ -205,24 +158,27 @@ export function renderPrefillErrorPage(options: {
   readonly formErrors: readonly string[];
 }): string {
   const { lang, code, fieldErrors, formErrors } = options;
+  const s = getUiStrings(lang);
+  const browseHref = lang === "en" ? "/?lang=en" : "/";
   const cleanSubmitHref = lang === "en" ? "/submit?lang=en" : "/submit";
   const switchLangHref = lang === "en" ? "/submit" : "/submit?lang=en";
   const heading =
-    lang === "en" ? "Pre-Filled Submission Link Rejected" : "预填投稿链接未通过安全与格式校验";
+    lang === "en" ? "Pre-filled submission link rejected" : "预填投稿链接未通过安全与格式校验";
   const summary =
     lang === "en"
       ? `The prefill parameter failed strict v2 validation (${code}). Fix the fields in your CLI draft and regenerate the link, or open a clean submission form below.`
-      : `该预填链接未通过 v2 严格校验（${code}）。请根据以下错误提示修正草稿并重新生成链接，或改用空白投稿表单。`;
-  const openCleanLabel = lang === "en" ? "Open Clean Submission Form" : "打开空白投稿表单";
+      : `该预填链接未通过严格校验（${code}）。请按以下提示修正草稿后重新生成链接，或改用空白投稿表单。`;
+  const openCleanLabel = lang === "en" ? "Open blank submission form" : "打开空白投稿表单";
 
   const mainHtml = [
-    '<section class="form-card">',
-    `<h2>${escapeHtml(heading)}</h2>`,
+    '<section class="editorial-sheet">',
+    `<p class="back-link-row"><a class="jump-link" href="${escapeHtml(browseHref)}">${escapeHtml(s.backToBrowse)}</a></p>`,
+    `<h2 class="page-heading">${escapeHtml(heading)}</h2>`,
     '<div class="alert alert-err">',
     `<p>${escapeHtml(summary)}</p>`,
-    renderErrorListHtml(fieldErrors, formErrors),
+    renderValidationErrorListHtml(fieldErrors, formErrors),
     "</div>",
-    `<p><a class="btn btn-primary" href="${escapeHtml(cleanSubmitHref)}">${escapeHtml(openCleanLabel)}</a></p>`,
+    `<div class="sheet-actions"><a class="btn btn-primary" href="${escapeHtml(cleanSubmitHref)}">${escapeHtml(openCleanLabel)}</a></div>`,
     "</section>",
   ].join("\n");
 

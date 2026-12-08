@@ -9,10 +9,13 @@ export function parseUiLang(raw: string | null | undefined): UiLang {
 }
 
 export interface UiStrings {
+  readonly siteKicker: string;
   readonly siteTitle: string;
   readonly siteSubtitle: string;
+  readonly navLabel: string;
   readonly navBrowse: string;
   readonly navSubmit: string;
+  readonly submitPageTitle: string;
   readonly switchLangLabel: string;
   readonly searchPlaceholder: string;
   readonly filterAllCategories: string;
@@ -21,31 +24,21 @@ export interface UiStrings {
   readonly filterAllStatuses: string;
   readonly filterApply: string;
   readonly filterReset: string;
-  readonly statsShowing: (shown: number, total: number, active: number) => string;
   readonly emptyState: string;
   readonly labelMisconception: string;
   readonly labelSummary: string;
   readonly labelGateQuestion: string;
-  readonly labelDetails: string;
+  readonly labelDetailsOpen: string;
+  readonly labelDetailsClose: string;
   readonly labelSources: string;
   readonly labelContributor: string;
   readonly labelVerifiedAt: string;
   readonly submitHeading: string;
   readonly submitIntro: string;
   readonly submitNoLoginNote: string;
-  readonly fieldMechanicName: string;
-  readonly fieldMechanicHint: string;
-  readonly fieldGamePatch: string;
   readonly fieldSeverity: string;
   readonly severityGateOption: string;
   readonly severityAdvisoryOption: string;
-  readonly fieldMisconception: string;
-  readonly fieldMisconceptionHint: string;
-  readonly fieldConclusion: string;
-  readonly fieldConclusionHint: string;
-  readonly fieldEvidence: string;
-  readonly fieldEvidenceHint: string;
-  readonly fieldContributor: string;
   readonly fieldContributorHint: string;
   readonly submitButton: string;
   readonly submittingButton: string;
@@ -60,116 +53,98 @@ export interface UiStrings {
 }
 
 const ZH_STRINGS: UiStrings = {
+  siteKicker: "PATH OF EXILE 2 · 实测避坑参考",
   siteTitle: "PoE2 实测机制 Cookbook",
-  siteSubtitle: "面向流放之路 2 与 PoB2 的反直觉机制、引擎盲区与实测避坑手册",
-  navBrowse: "机制库",
-  navSubmit: "免登录投稿",
-  switchLangLabel: "English",
-  searchPlaceholder: "搜索技能、暗金、天赋、机制关键词...",
+  siteSubtitle: "收录 PoB2 未模拟或容易误导配装决策的流放之路 2 反直觉机制，先看结论，再查证据",
+  navLabel: "主导航",
+  navBrowse: "机制目录",
+  navSubmit: "→\u00A0免登录投稿",
+  submitPageTitle: "免登录投稿",
+  switchLangLabel: "EN",
+  searchPlaceholder: "搜索技能、暗金、天赋或机制关键词...",
   filterAllCategories: "全部分类",
-  filterAllSeverities: "全部分级",
+  filterAllSeverities: "全部级别",
   filterAllPatches: "全部版本",
   filterAllStatuses: "全部状态",
   filterApply: "筛选",
   filterReset: "重置",
-  statsShowing: (shown, total, active) =>
-    `当前显示 ${shown} / ${total} 条机制（其中 ${active} 条生效中）`,
-  emptyState: "没有匹配当前筛选条件的机制条目。",
-  labelMisconception: "常见误解 / PoB2 面板偏差",
+  emptyState: "当前筛选条件下没有匹配的机制条目。",
+  labelMisconception: "常见误判",
   labelSummary: "实测结论",
-  labelGateQuestion: "硬确认闸门问题",
-  labelDetails: "展开详细实测与复现步骤",
-  labelSources: "证据来源",
+  labelGateQuestion: "先确认",
+  labelDetailsOpen: "→\u00A0查看实测细节与证据",
+  labelDetailsClose: "↑\u00A0收起",
+  labelSources: "证据与参考来源",
   labelContributor: "贡献署名",
   labelVerifiedAt: "验证日期",
-  submitHeading: "提交 PoE2 实测机制（无需注册 / 无需 GitHub 账号）",
+  submitHeading: "提交 PoE2 实测机制",
   submitIntro:
-    "仅收录 PoB2 未模拟、算错或面板会严重误导配装决策的反直觉实测机制。常规 PoB2 已算准的机制无需提交。",
+    "仅收录 PoB2 未模拟、计算有误或面板会误导配装决策的反直觉机制；常规已算准的机制无需提交。",
   submitNoLoginNote:
-    "所有投稿均进入人工预审队列，经核对 PoB2 Lua 源码或实测证据并由维护者合入后，才会展示在公开机制库中。",
-  fieldMechanicName: "涉及技能 / 暗金 / 天赋 / 机制名（必填，最多 120 字）",
-  fieldMechanicHint: "例如：冰川弩箭 Glacial Bolt / 雨淞辅助 Verglas",
-  fieldGamePatch: "当前实测游戏版本（必填）",
-  fieldSeverity: "建议分级（必填）",
-  severityGateOption: "重要（硬确认 Gate）：会严重误导配装/DPS，需停下与玩家确认",
-  severityAdvisoryOption: "一般（软提示 Advisory）：一句话提醒避坑，不阻断计算",
-  fieldMisconception: "常见误解 / PoB2 面板错误表现（必填，最多 1000 字）",
-  fieldMisconceptionHint: "说明 PoB2 面板或常见攻略会怎么误判，以及导致什么错误推荐。",
-  fieldConclusion: "你的实测结论（必填，最多 1500 字）",
-  fieldConclusionHint: "用简洁清晰的语言描述游戏内真实生效规则与实战避坑结论。",
-  fieldEvidence: "复现步骤与证据链接（必填，最多 3000 字）",
-  fieldEvidenceHint:
-    "请附 B 站 / YouTube 实测录屏链接、PoE2 Wiki / Reddit 贴、PoB2 Lua 行号或可复现的游戏内验证步骤。",
-  fieldContributor: "署名昵称（选填，最多 64 字，收录后致谢）",
-  fieldContributorHint: "留空则记为匿名贡献者，无需登录。",
+    "无需注册或登录 GitHub 账号。所有稿件均先进入人工复核队列，经核对 PoB2 源码或游戏实测证据后才会收录至公开目录。",
+  fieldSeverity: "影响级别",
+  severityGateOption: "关键避坑：会严重误导配装或 DPS 判断，需先与玩家核实",
+  severityAdvisoryOption: "补充提示：简短避坑提醒，不阻断常规判断",
+  fieldContributorHint: "留空则记为匿名贡献者",
   submitButton: "提交待审稿件",
   submittingButton: "正在提交...",
-  backToBrowse: "返回机制库",
+  backToBrowse: "←\u00A0返回机制目录",
   receiptTitle: "投稿已收到",
   receiptIdLabel: "投稿编号",
   receiptIssueLabel: "公开审核进度",
-  receiptStatusBridged: "已存入本地队列并同步创建审核工单，维护者复核通过后会正式收录。",
-  receiptStatusQueued: "已安全存入本地待审队列，维护者复核通过后会正式收录。",
+  receiptStatusBridged: "已存入待审队列并同步创建审核工单，复核通过后会正式收录。",
+  receiptStatusQueued: "已存入本地待审队列，维护者复核通过后会正式收录。",
   errorTitle: "投稿未通过校验",
-  footerNote: "PoE2 实测机制 Cookbook · 独立只读浏览与免登录投稿服务 · 零第三方追踪脚本",
+  footerNote: "PoE2 实测机制 Cookbook · 独立静态阅读与免登录投稿 · 零第三方脚本",
 };
 
 const EN_STRINGS: UiStrings = {
+  siteKicker: "PATH OF EXILE 2 · EMPIRICAL REFERENCE",
   siteTitle: "PoE2 Mechanics Cookbook",
   siteSubtitle:
-    "Verified empirical mechanics, PoB2 simulation gaps, and build-audit guardrails for Path of Exile 2",
-  navBrowse: "Browse",
-  navSubmit: "Submit (No Login)",
+    "Verified Path of Exile 2 mechanics where PoB2 panels omit behavior or mislead build choices",
+  navLabel: "Primary navigation",
+  navBrowse: "Directory",
+  navSubmit: "→\u00A0Submit",
+  submitPageTitle: "Submit Entry",
   switchLangLabel: "中文",
-  searchPlaceholder: "Search skills, uniques, passives, mechanics...",
+  searchPlaceholder: "Search skills, uniques, mechanics...",
   filterAllCategories: "All categories",
-  filterAllSeverities: "All severities",
+  filterAllSeverities: "All levels",
   filterAllPatches: "All patches",
   filterAllStatuses: "All statuses",
   filterApply: "Filter",
   filterReset: "Reset",
-  statsShowing: (shown, total, active) => `Showing ${shown} of ${total} entries (${active} active)`,
-  emptyState: "No cookbook entries match your current filters.",
-  labelMisconception: "Common Misconception / PoB2 Panel Gap",
-  labelSummary: "Verified Conclusion",
-  labelGateQuestion: "Gate Confirmation Question",
-  labelDetails: "Expand empirical notes & reproduction steps",
-  labelSources: "Evidence Sources",
+  emptyState: "No mechanics match your current filters.",
+  labelMisconception: "Common misconception",
+  labelSummary: "Verified behavior",
+  labelGateQuestion: "Verify first",
+  labelDetailsOpen: "→\u00A0View empirical notes & sources",
+  labelDetailsClose: "↑\u00A0Collapse",
+  labelSources: "Evidence & sources",
   labelContributor: "Contributor",
   labelVerifiedAt: "Verified",
-  submitHeading: "Submit a PoE2 Empirical Mechanic (No GitHub Login Required)",
+  submitHeading: "Submit a PoE2 empirical mechanic",
   submitIntro:
-    "Submit counter-intuitive mechanics that PoB2 does not simulate, miscalculates, or where panel numbers mislead build advice. Routine mechanics already solved by PoB2 are out of scope.",
+    "Submit counter-intuitive mechanics that PoB2 omits, miscalculates, or where panel numbers mislead gear and DPS decisions.",
   submitNoLoginNote:
-    "Submissions enter a review queue and are never published automatically until verified against PoB2 Lua or empirical tests and merged by maintainers.",
-  fieldMechanicName: "Skill / Unique / Passive / Mechanic Name (required, <= 120 chars)",
-  fieldMechanicHint: "e.g. Glacial Bolt / Verglas Support",
-  fieldGamePatch: "Tested Game Patch (required)",
-  fieldSeverity: "Suggested Severity (required)",
-  severityGateOption: "Gate (High): Seriously misleads DPS/gear choices; stop and confirm",
-  severityAdvisoryOption: "Advisory (Normal): Short pitfall note without blocking",
-  fieldMisconception: "Common Misconception / PoB2 Panel Discrepancy (required, <= 1000 chars)",
-  fieldMisconceptionHint: "Explain what PoB2 shows or what common advice gets wrong.",
-  fieldConclusion: "Your Empirical Conclusion (required, <= 1500 chars)",
-  fieldConclusionHint: "Summarize how the mechanic actually behaves in-game.",
-  fieldEvidence: "Reproduction Steps & Evidence Links (required, <= 3000 chars)",
-  fieldEvidenceHint:
-    "Include Bilibili/YouTube clips, PoE2 Wiki/Reddit links, PoB2 Lua references, or concrete in-game test steps.",
-  fieldContributor: "Contributor Handle (optional, <= 64 chars)",
-  fieldContributorHint: "Optional credit shown once merged; no account needed.",
-  submitButton: "Submit for Review",
+    "No account or GitHub login required. Submissions enter a manual review queue and are published only after maintainers verify PoB2 Lua or in-game evidence.",
+  fieldSeverity: "Impact level",
+  severityGateOption: "Critical: Misleads DPS or gear decisions; verify before advising",
+  severityAdvisoryOption: "Note: Brief caveat without blocking standard review",
+  fieldContributorHint: "Optional credit once merged",
+  submitButton: "Submit for review",
   submittingButton: "Submitting...",
-  backToBrowse: "Back to Cookbook",
-  receiptTitle: "Submission Received",
+  backToBrowse: "←\u00A0Back to directory",
+  receiptTitle: "Submission received",
   receiptIdLabel: "Submission ID",
-  receiptIssueLabel: "Public Review Tracker",
+  receiptIssueLabel: "Review tracker",
   receiptStatusBridged:
     "Saved locally and bridged to the public review queue. Maintainers will verify before merging.",
-  receiptStatusQueued:
-    "Safely saved in the local review queue. Maintainers will verify before merging.",
-  errorTitle: "Submission Rejected",
+  receiptStatusQueued: "Saved to the local review queue. Maintainers will verify before merging.",
+  errorTitle: "Submission rejected",
   footerNote:
-    "PoE2 Mechanics Cookbook · Standalone Browser & No-Login Submission · Zero 3P Scripts",
+    "PoE2 Mechanics Cookbook · Standalone Reference & No-Login Submission · Zero 3P Scripts",
 };
 
 export function getUiStrings(lang: UiLang): UiStrings {
@@ -204,22 +179,22 @@ export function formatCategoryLabel(category: CookbookCategory, lang: UiLang): s
 
 export function formatSeverityLabel(severity: CookbookSeverity, lang: UiLang): string {
   if (severity === "gate") {
-    return lang === "en" ? "Gate" : "硬确认 · Gate";
+    return lang === "en" ? "Critical" : "关键避坑";
   }
-  return lang === "en" ? "Advisory" : "软提示 · Advisory";
+  return lang === "en" ? "Note" : "补充提示";
 }
 
 const STATUS_LABELS_ZH: Readonly<Record<CookbookEntryStatus, string>> = {
   active: "生效中",
   needs_reverify: "待复核",
-  upstream_fixed: "上游已修复",
-  retired: "已退役",
+  upstream_fixed: "PoB2 已修复",
+  retired: "已归档",
 } as const;
 
 const STATUS_LABELS_EN: Readonly<Record<CookbookEntryStatus, string>> = {
   active: "Active",
-  needs_reverify: "Needs Reverify",
-  upstream_fixed: "Upstream Fixed",
+  needs_reverify: "Needs re-verify",
+  upstream_fixed: "Fixed in PoB2",
   retired: "Retired",
 } as const;
 
@@ -234,9 +209,9 @@ const EVIDENCE_LABELS_ZH: Readonly<Record<CookbookEvidenceTier, string>> = {
 } as const;
 
 const EVIDENCE_LABELS_EN: Readonly<Record<CookbookEvidenceTier, string>> = {
-  engine_verified: "Engine Verified",
-  empirical_verified: "Empirical Verified",
-  wiki_cross_checked: "Wiki Cross-Checked",
+  engine_verified: "PoB2 source",
+  empirical_verified: "In-game test",
+  wiki_cross_checked: "Wiki cross-checked",
 } as const;
 
 export function formatEvidenceTierLabel(tier: CookbookEvidenceTier, lang: UiLang): string {

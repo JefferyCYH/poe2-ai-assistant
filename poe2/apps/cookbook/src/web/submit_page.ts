@@ -2,8 +2,8 @@
 import type { CookbookOverlapWarning } from "@pob4agents/core";
 import { COOKBOOK_SUBMISSION_LIMITS } from "@pob4agents/schema";
 import { escapeHtml, isSafeHttpUrl } from "../cookbook/markdown_html.js";
-import { renderPageShell } from "./html.js";
-import { formatCategoryLabel, getUiStrings, type UiLang } from "./i18n.js";
+import { renderPageShell, renderValidationErrorListHtml } from "./html.js";
+import { formatCategoryLabel, getUiStrings, type UiLang, type UiStrings } from "./i18n.js";
 
 const DEFAULT_PATCH_CHOICES: readonly string[] = ["1.0.0", "0.5.5"] as const;
 
@@ -19,25 +19,21 @@ const CATEGORY_OPTIONS = [
 ] as const;
 
 const ENTITY_KIND_OPTIONS: ReadonlyArray<readonly [string, string, string]> = [
-  ["active_skill", "主动技能 (active_skill)", "Active Skill (active_skill)"],
-  ["support_gem", "辅助宝石 (support_gem)", "Support Gem (support_gem)"],
-  ["unique_item", "暗金装备 (unique_item)", "Unique Item (unique_item)"],
-  ["base_item", "装备基底 (base_item)", "Base Item (base_item)"],
-  ["ascendancy_node", "升华大点 (ascendancy_node)", "Ascendancy Node (ascendancy_node)"],
-  ["keystone", "核心基石 (keystone)", "Keystone (keystone)"],
-  ["notable", "天赋大点 (notable)", "Notable (notable)"],
-  ["mechanic", "通用机制 (mechanic)", "Mechanic (mechanic)"],
+  ["active_skill", "主动技能", "Active skill"],
+  ["support_gem", "辅助宝石", "Support gem"],
+  ["unique_item", "暗金装备", "Unique item"],
+  ["base_item", "装备基底", "Base item"],
+  ["ascendancy_node", "升华大点", "Ascendancy node"],
+  ["keystone", "核心基石", "Keystone"],
+  ["notable", "天赋大点", "Notable"],
+  ["mechanic", "通用机制", "Mechanic"],
 ] as const;
 
 const EVIDENCE_TYPE_OPTIONS: ReadonlyArray<readonly [string, string, string]> = [
-  ["ingame_test", "实机自测 (ingame_test)", "In-Game Test (ingame_test)"],
-  ["video", "实测视频 (video，需填 https 链接)", "Empirical Video (video, requires https URL)"],
-  [
-    "wiki_reddit",
-    "Wiki/Reddit 交叉 (wiki_reddit，需填 https 链接)",
-    "Wiki/Reddit Cross-Check (wiki_reddit, requires https URL)",
-  ],
-  ["pob2_lua", "PoB2 引擎源码 (pob2_lua)", "PoB2 Lua Source (pob2_lua)"],
+  ["ingame_test", "游戏实机自测", "In-game test"],
+  ["video", "实测视频（需附链接）", "Empirical video (URL required)"],
+  ["wiki_reddit", "Wiki / Reddit 交叉核验（需附链接）", "Wiki / Reddit cross-check (URL required)"],
+  ["pob2_lua", "PoB2 引擎源码核对", "PoB2 Lua source"],
 ] as const;
 
 function buildPatchChoices(defaultPatch: string): readonly string[] {
@@ -50,6 +46,272 @@ function buildPatchChoices(defaultPatch: string): readonly string[] {
   return ordered;
 }
 
+interface FormRowSpec {
+  readonly id: string;
+  readonly groupId?: string | undefined;
+  readonly label: string;
+  readonly required: boolean;
+  readonly hint: string;
+  readonly controlHtml: string;
+  readonly lang: UiLang;
+}
+
+function renderFormRow(spec: FormRowSpec): string {
+  const badgeHtml = spec.required
+    ? `<span class="req-mark">${spec.lang === "en" ? "Required" : "必填"}</span>`
+    : `<span class="opt-mark">${spec.lang === "en" ? "Optional" : "选填"}</span>`;
+  const groupAttr = spec.groupId !== undefined ? ` id="${escapeHtml(spec.groupId)}"` : "";
+  return [
+    `<div class="form-row"${groupAttr}>`,
+    '<div class="form-rail">',
+    `<label for="${escapeHtml(spec.id)}">${escapeHtml(spec.label)}${badgeHtml}</label>`,
+    `<p class="form-hint">${escapeHtml(spec.hint)}</p>`,
+    "</div>",
+    `<div class="form-control">${spec.controlHtml}</div>`,
+    "</div>",
+  ].join("\n");
+}
+
+function renderSectionTitle(title: string): string {
+  return `<h3 class="form-section-title">${escapeHtml(title)}</h3>`;
+}
+
+function renderTargetTriggerSection(lang: UiLang): string {
+  const isEn = lang === "en";
+  const categoryOpts = CATEGORY_OPTIONS.map(
+    (cat) => `<option value="${cat}">${escapeHtml(formatCategoryLabel(cat, lang))}</option>`,
+  ).join("");
+  const kindOpts = ENTITY_KIND_OPTIONS.map(
+    ([val, zh, en]) => `<option value="${val}">${escapeHtml(isEn ? en : zh)}</option>`,
+  ).join("");
+
+  return [
+    renderSectionTitle(isEn ? "1. Target & triggers" : "一、涉及对象与触发条件"),
+    renderFormRow({
+      id: "category",
+      label: isEn ? "Category" : "对象分类",
+      required: true,
+      hint: isEn ? "Choose the primary mechanics group." : "选择该机制所属的主要类别。",
+      controlHtml: `<select id="category" name="category" required>${categoryOpts}</select>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "entity_kind",
+      label: isEn ? "Entity kind" : "实体类型",
+      required: true,
+      hint: isEn
+        ? "Skill, support, unique, keystone, or general rule."
+        : "选择技能、辅助、暗金、天赋或通用机制。",
+      controlHtml: `<select id="entity_kind" name="entity_kind" required>${kindOpts}</select>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "entity_name_en",
+      label: isEn ? "English name" : "英文名称",
+      required: false,
+      hint: isEn ? "2–80 chars; fill EN or ZH name." : "2–80 字；中英文名称至少填一项。",
+      controlHtml: `<input type="text" id="entity_name_en" name="entity_name_en" maxlength="${COOKBOOK_SUBMISSION_LIMITS.entityNameEnMax}" placeholder="Glacial Bolt">`,
+      lang,
+    }),
+    renderFormRow({
+      id: "entity_name_zh",
+      label: isEn ? "Chinese name" : "中文名称",
+      required: false,
+      hint: isEn ? "1–60 chars; fill EN or ZH name." : "1–60 字；中英文名称至少填一项。",
+      controlHtml: `<input type="text" id="entity_name_zh" name="entity_name_zh" maxlength="${COOKBOOK_SUBMISSION_LIMITS.entityNameZhMax}" placeholder="冰川弩箭">`,
+      lang,
+    }),
+    renderFormRow({
+      id: "triggers_skills",
+      label: isEn ? "Trigger skills" : "触发技能 / 辅助",
+      required: false,
+      hint: isEn
+        ? "Comma-separated exact skill or support names."
+        : "逗号分隔具体技能或辅助宝石名。",
+      controlHtml:
+        '<input type="text" id="triggers_skills" name="triggers_skills" placeholder="Glacial Bolt, Verglas">',
+      lang,
+    }),
+    renderFormRow({
+      id: "triggers_items",
+      label: isEn ? "Trigger items" : "触发装备",
+      required: false,
+      hint: isEn ? "Comma-separated unique or base item names." : "逗号分隔具体暗金或基底装备名。",
+      controlHtml:
+        '<input type="text" id="triggers_items" name="triggers_items" placeholder="Headhunter">',
+      lang,
+    }),
+    renderFormRow({
+      id: "triggers_passives",
+      label: isEn ? "Trigger passives" : "触发天赋 / 升华",
+      required: false,
+      hint: isEn
+        ? "Comma-separated notable, keystone, or ascendancy names."
+        : "逗号分隔具体天赋大点、基石或升华节点。",
+      controlHtml:
+        '<input type="text" id="triggers_passives" name="triggers_passives" placeholder="Chaos Inoculation">',
+      lang,
+    }),
+    renderFormRow({
+      id: "triggers_all_of",
+      label: isEn ? "Compound trigger JSON" : "多条件联动 JSON",
+      required: false,
+      hint: isEn
+        ? "Optional; recommended for multi-skill interactions."
+        : "仅当多个技能/装备同时生效时填写。",
+      controlHtml: `<input type="text" id="triggers_all_of" name="triggers_all_of" placeholder='[{"skills":["Glacial Bolt","Verglas"]}]'>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "trigger_condition",
+      label: isEn ? "Trigger condition" : "触发前提条件",
+      required: true,
+      hint: isEn
+        ? "10–240 chars describing exact combat conditions."
+        : "10–240 字，写明实战中何时触发该差异。",
+      controlHtml: `<input type="text" id="trigger_condition" name="trigger_condition" required minlength="${COOKBOOK_SUBMISSION_LIMITS.triggerConditionMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.triggerConditionMax}" placeholder="${escapeHtml(isEn ? "Only when non-self minions shatter ice crystals within 500ms" : "例如：仅当召唤物在 500ms 内击碎冰晶时")}">`,
+      lang,
+    }),
+  ].join("\n");
+}
+
+function renderPatchSeveritySection(lang: UiLang, s: UiStrings, defaultPatch: string): string {
+  const isEn = lang === "en";
+  const patchHints = buildPatchChoices(defaultPatch).join(" / ");
+  return [
+    renderSectionTitle(isEn ? "2. Patch & impact level" : "二、实测版本与影响级别"),
+    renderFormRow({
+      id: "game_patch",
+      label: isEn ? "Tested patch" : "实测游戏版本",
+      required: true,
+      hint: isEn
+        ? `Format major.minor[.patch], e.g. ${patchHints}.`
+        : `填写版本号，例如 ${patchHints}。`,
+      controlHtml: `<input type="text" id="game_patch" name="game_patch" required value="${escapeHtml(defaultPatch)}" pattern="^\\d+\\.\\d+(?:\\.\\d+)?$" maxlength="16">`,
+      lang,
+    }),
+    renderFormRow({
+      id: "severity",
+      label: s.fieldSeverity,
+      required: true,
+      hint: isEn
+        ? "Critical entries require a verification question below."
+        : "选「关键避坑」时需填写下方先确认问题。",
+      controlHtml: [
+        '<select id="severity" name="severity" required>',
+        `<option value="advisory" selected>${escapeHtml(s.severityAdvisoryOption)}</option>`,
+        `<option value="gate">${escapeHtml(s.severityGateOption)}</option>`,
+        "</select>",
+      ].join(""),
+      lang,
+    }),
+    renderFormRow({
+      id: "gate_question_zh",
+      groupId: "gate-question-group",
+      label: isEn ? "Verify-first question (ZH)" : "先确认问题",
+      required: false,
+      hint: isEn
+        ? "Required (10–160 chars) for Critical; leave empty for Note."
+        : "仅选「关键避坑」时必填（10–160 字），「补充提示」留空。",
+      controlHtml: `<input type="text" id="gate_question_zh" name="gate_question_zh" maxlength="${COOKBOOK_SUBMISSION_LIMITS.gateQuestionZhMax}" placeholder="${escapeHtml(isEn ? "Only fill when impact level is Critical" : "例如：实战中冰晶由自身还是召唤物击碎？")}">`,
+      lang,
+    }),
+  ].join("\n");
+}
+
+function renderBehaviorSection(lang: UiLang): string {
+  const isEn = lang === "en";
+  return [
+    renderSectionTitle(isEn ? "3. Panel gap & verified behavior" : "三、面板误判与实测结论"),
+    renderFormRow({
+      id: "pob_behavior",
+      label: isEn ? "PoB2 panel behavior" : "PoB2 面板表现 / 误判",
+      required: true,
+      hint: isEn
+        ? "15–300 chars describing what PoB2 omits or miscalculates."
+        : "15–300 字，说明 PoB2 算错或未模拟的地方。",
+      controlHtml: `<textarea id="pob_behavior" name="pob_behavior" rows="3" required minlength="${COOKBOOK_SUBMISSION_LIMITS.pobBehaviorMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.pobBehaviorMax}"></textarea>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "actual_behavior",
+      label: isEn ? "Actual in-game behavior" : "游戏内实测表现",
+      required: true,
+      hint: isEn
+        ? "15–300 chars describing real combat behavior."
+        : "15–300 字，描述游戏内实际结算结果。",
+      controlHtml: `<textarea id="actual_behavior" name="actual_behavior" rows="3" required minlength="${COOKBOOK_SUBMISSION_LIMITS.actualBehaviorMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.actualBehaviorMax}"></textarea>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "summary_zh",
+      label: isEn ? "One-line summary (ZH)" : "一句话中文结论",
+      required: true,
+      hint: isEn
+        ? "15–160 chars; shown prominently in the directory."
+        : "15–160 字，将直接展示在目录主行。",
+      controlHtml: `<textarea id="summary_zh" name="summary_zh" rows="2" required minlength="${COOKBOOK_SUBMISSION_LIMITS.summaryZhMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.summaryZhMax}"></textarea>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "summary_en",
+      label: isEn ? "English summary" : "英文摘要",
+      required: false,
+      hint: isEn ? "Up to 280 chars for the English directory." : "最多 280 字，供英文版目录展示。",
+      controlHtml: `<textarea id="summary_en" name="summary_en" rows="2" maxlength="${COOKBOOK_SUBMISSION_LIMITS.summaryEnMax}"></textarea>`,
+      lang,
+    }),
+  ].join("\n");
+}
+
+function renderEvidenceSection(lang: UiLang, s: UiStrings): string {
+  const isEn = lang === "en";
+  const evidenceOpts = EVIDENCE_TYPE_OPTIONS.map(
+    ([val, zh, en]) => `<option value="${val}">${escapeHtml(isEn ? en : zh)}</option>`,
+  ).join("");
+  return [
+    renderSectionTitle(isEn ? "4. Evidence & credit" : "四、复现证据与署名"),
+    renderFormRow({
+      id: "evidence_type",
+      label: isEn ? "Evidence type" : "证据类型",
+      required: true,
+      hint: isEn
+        ? "Video and Wiki/Reddit sources require an HTTPS URL."
+        : "选择视频或 Wiki/Reddit 时需填写链接。",
+      controlHtml: `<select id="evidence_type" name="evidence_type" required>${evidenceOpts}</select>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "repro_steps",
+      label: isEn ? "Reproduction & data" : "复现步骤与观测数据",
+      required: true,
+      hint: isEn
+        ? "20–1200 chars with concrete test steps or Lua refs."
+        : "20–1200 字，写明测试步骤、样本或源码位置。",
+      controlHtml: `<textarea id="repro_steps" name="repro_steps" rows="5" required minlength="${COOKBOOK_SUBMISSION_LIMITS.reproStepsMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.reproStepsMax}"></textarea>`,
+      lang,
+    }),
+    renderFormRow({
+      id: "evidence_url",
+      label: isEn ? "Evidence URL" : "证据链接",
+      required: false,
+      hint: isEn
+        ? "HTTPS URL to primary proof; guide farms are rejected."
+        : "填 B 站 / YouTube / Wiki 等一手链接，拒收二手攻略站。",
+      controlHtml: `<input type="url" id="evidence_url" name="evidence_url" maxlength="${COOKBOOK_SUBMISSION_LIMITS.evidenceUrlMax}" placeholder="poe2wiki.net / bilibili / youtube">`,
+      lang,
+    }),
+    renderFormRow({
+      id: "contributor",
+      label: isEn ? "Contributor handle" : "署名昵称",
+      required: false,
+      hint: isEn ? "Up to 32 chars; shown after merge." : "最多 32 字，留空记为匿名贡献者。",
+      controlHtml: `<input type="text" id="contributor" name="contributor" maxlength="${COOKBOOK_SUBMISSION_LIMITS.contributorMax}" placeholder="${escapeHtml(s.fieldContributorHint)}">`,
+      lang,
+    }),
+  ].join("\n");
+}
+
 export function renderSubmitPage(options: {
   readonly lang: UiLang;
   readonly formToken: string;
@@ -58,124 +320,37 @@ export function renderSubmitPage(options: {
   const { lang, formToken, defaultPatch } = options;
   const s = getUiStrings(lang);
   const switchLangHref = lang === "en" ? "/submit" : "/submit?lang=en";
-  const isEn = lang === "en";
-
-  const categoryOpts = CATEGORY_OPTIONS.map(
-    (cat) =>
-      `<option value="${cat}">${escapeHtml(formatCategoryLabel(cat, lang))} (${cat})</option>`,
-  ).join("");
-  const kindOpts = ENTITY_KIND_OPTIONS.map(
-    ([val, zh, en]) => `<option value="${val}">${escapeHtml(isEn ? en : zh)}</option>`,
-  ).join("");
-  const evidenceOpts = EVIDENCE_TYPE_OPTIONS.map(
-    ([val, zh, en]) => `<option value="${val}">${escapeHtml(isEn ? en : zh)}</option>`,
-  ).join("");
-  const patchHints = buildPatchChoices(defaultPatch).join(" / ");
+  const browseHref = lang === "en" ? "/?lang=en" : "/";
 
   const mainHtml = [
-    '<section class="form-card">',
-    `<h2>${escapeHtml(s.submitHeading)}</h2>`,
-    `<p>${escapeHtml(s.submitIntro)}</p>`,
-    `<div class="alert">${escapeHtml(s.submitNoLoginNote)}</div>`,
+    '<section class="editorial-sheet">',
+    `<p class="back-link-row"><a class="jump-link" href="${escapeHtml(browseHref)}">${escapeHtml(s.backToBrowse)}</a></p>`,
+    `<h2 class="page-heading">${escapeHtml(s.submitHeading)}</h2>`,
+    `<p class="page-intro">${escapeHtml(s.submitIntro)}</p>`,
+    `<div class="callout callout-note">${escapeHtml(s.submitNoLoginNote)}</div>`,
     '<div id="submit-result" aria-live="polite" hidden></div>',
-    `<form id="cookbook-submit-form" data-form-mode="manual" method="POST" action="/api/submissions" data-lang="${lang}" data-submitting="${escapeHtml(s.submittingButton)}" data-submit-label="${escapeHtml(s.submitButton)}">`,
+    `<form id="cookbook-submit-form" class="editorial-form" data-form-mode="manual" method="POST" action="/api/submissions" data-lang="${lang}" data-submitting="${escapeHtml(s.submittingButton)}" data-submit-label="${escapeHtml(s.submitButton)}">`,
     `<input type="hidden" name="_form_token" value="${escapeHtml(formToken)}">`,
     `<input type="hidden" name="lang" value="${lang}">`,
     '<div class="hp-field" aria-hidden="true">',
     '<label for="website_url">Website</label>',
     '<input type="text" id="website_url" name="website_url" value="" tabindex="-1" autocomplete="off">',
     "</div>",
-    '<div class="form-group">',
-    `<label for="category">${escapeHtml(isEn ? "Category (required)" : "对象分类 category（必填）")}</label>`,
-    `<select id="category" name="category" required>${categoryOpts}</select>`,
+    renderTargetTriggerSection(lang),
+    renderPatchSeveritySection(lang, s, defaultPatch),
+    renderBehaviorSection(lang),
+    renderEvidenceSection(lang, s),
+    '<div class="form-submit-row">',
+    '<div class="form-submit-spacer" aria-hidden="true"></div>',
+    `<div class="form-submit-actions"><button type="submit" id="submit-btn" class="btn btn-primary">${escapeHtml(s.submitButton)}</button></div>`,
     "</div>",
-    '<div class="form-group">',
-    `<label for="entity_kind">${escapeHtml(isEn ? "Entity Kind (required)" : "实体类型 entity_kind（必填）")}</label>`,
-    `<select id="entity_kind" name="entity_kind" required>${kindOpts}</select>`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="entity_name_en">${escapeHtml(isEn ? "Entity Name EN (2..80 chars; EN or ZH required)" : "英文实体名 entity_name_en（2–80 字，中英文至少填一项）")}</label>`,
-    `<input type="text" id="entity_name_en" name="entity_name_en" maxlength="${COOKBOOK_SUBMISSION_LIMITS.entityNameEnMax}" placeholder="Glacial Bolt">`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="entity_name_zh">${escapeHtml(isEn ? "Entity Name ZH (1..60 chars; EN or ZH required)" : "中文实体名 entity_name_zh（1–60 字，中英文至少填一项）")}</label>`,
-    `<input type="text" id="entity_name_zh" name="entity_name_zh" maxlength="${COOKBOOK_SUBMISSION_LIMITS.entityNameZhMax}" placeholder="冰川弩箭">`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="triggers_skills">${escapeHtml(isEn ? "Trigger Skills (comma-separated concrete names)" : "触发技能 triggers.skills（逗号分隔具体技能/辅助名）")}</label>`,
-    '<input type="text" id="triggers_skills" name="triggers_skills" placeholder="Glacial Bolt, Verglas">',
-    "</div>",
-    '<div class="form-group">',
-    `<label for="triggers_items">${escapeHtml(isEn ? "Trigger Items (comma-separated concrete names)" : "触发装备 triggers.items（逗号分隔具体暗金/基底名）")}</label>`,
-    '<input type="text" id="triggers_items" name="triggers_items" placeholder="Headhunter">',
-    "</div>",
-    '<div class="form-group">',
-    `<label for="triggers_passives">${escapeHtml(isEn ? "Trigger Passives (comma-separated concrete names)" : "触发天赋/升华 triggers.passives（逗号分隔具体节点名）")}</label>`,
-    '<input type="text" id="triggers_passives" name="triggers_passives" placeholder="Chaos Inoculation">',
-    "</div>",
-    '<div class="form-group">',
-    `<label for="triggers_all_of">${escapeHtml(isEn ? "Compound all_of Triggers JSON (optional; recommended for category=interaction)" : "联动组合 triggers.all_of JSON（选填；interaction 联动推荐）")}</label>`,
-    '<input type="text" id="triggers_all_of" name="triggers_all_of" placeholder=\'[{"skills":["Glacial Bolt","Verglas"]}]\'>',
-    "</div>",
-    '<div class="form-group">',
-    `<label for="trigger_condition">${escapeHtml(isEn ? "Trigger Condition (required, 10..240 chars)" : "触发前提条件 trigger_condition（必填，10–240 字）")}</label>`,
-    `<input type="text" id="trigger_condition" name="trigger_condition" required minlength="${COOKBOOK_SUBMISSION_LIMITS.triggerConditionMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.triggerConditionMax}" placeholder="${escapeHtml(isEn ? "Only when non-self minions shatter ice crystals within 500ms" : "例如：仅当非自身召唤物击碎冰晶或同时装备特定暗金时")}">`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="game_patch">${escapeHtml(isEn ? `Tested Game Patch (required, major.minor[.patch], e.g. ${patchHints})` : `实测游戏版本 game_patch（必填，格式如 ${patchHints}）`)}</label>`,
-    `<input type="text" id="game_patch" name="game_patch" required value="${escapeHtml(defaultPatch)}" pattern="^\\d+\\.\\d+(?:\\.\\d+)?$" maxlength="16">`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="severity">${escapeHtml(s.fieldSeverity)}</label>`,
-    '<select id="severity" name="severity" required>',
-    `<option value="advisory" selected>${escapeHtml(s.severityAdvisoryOption)}</option>`,
-    `<option value="gate">${escapeHtml(s.severityGateOption)}</option>`,
-    "</select>",
-    "</div>",
-    '<div class="form-group" id="gate-question-group">',
-    `<label for="gate_question_zh">${escapeHtml(isEn ? "Gate Confirmation Question ZH (required 10..160 chars if severity=gate; leave empty for advisory)" : "停闸确认问题 gate_question_zh（severity=gate 时必填 10–160 字；advisory 请留空）")}</label>`,
-    `<input type="text" id="gate_question_zh" name="gate_question_zh" maxlength="${COOKBOOK_SUBMISSION_LIMITS.gateQuestionZhMax}" placeholder="${escapeHtml(isEn ? "Only fill when severity=gate" : "仅 gate 级别填写：停闸时需要向玩家核实的具体问题")}">`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="pob_behavior">${escapeHtml(isEn ? "PoB2 Current Behavior / Discrepancy (required, 15..300 chars)" : "PoB2 当前面板表现或误算 pob_behavior（必填，15–300 字）")}</label>`,
-    `<textarea id="pob_behavior" name="pob_behavior" rows="3" required minlength="${COOKBOOK_SUBMISSION_LIMITS.pobBehaviorMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.pobBehaviorMax}"></textarea>`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="actual_behavior">${escapeHtml(isEn ? "Actual In-Game Behavior (required, 15..300 chars)" : "游戏内实测真实表现 actual_behavior（必填，15–300 字）")}</label>`,
-    `<textarea id="actual_behavior" name="actual_behavior" rows="3" required minlength="${COOKBOOK_SUBMISSION_LIMITS.actualBehaviorMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.actualBehaviorMax}"></textarea>`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="summary_zh">${escapeHtml(isEn ? "One-Sentence Chinese Summary (required, 15..160 chars)" : "一句话中文结论 summary_zh（必填，15–160 字）")}</label>`,
-    `<textarea id="summary_zh" name="summary_zh" rows="2" required minlength="${COOKBOOK_SUBMISSION_LIMITS.summaryZhMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.summaryZhMax}"></textarea>`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="summary_en">${escapeHtml(isEn ? "English Summary (optional, <=280 chars)" : "英文摘要 summary_en（选填，最多 280 字）")}</label>`,
-    `<textarea id="summary_en" name="summary_en" rows="2" maxlength="${COOKBOOK_SUBMISSION_LIMITS.summaryEnMax}"></textarea>`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="evidence_type">${escapeHtml(isEn ? "Evidence Type (required)" : "证据类型 evidence_type（必填）")}</label>`,
-    `<select id="evidence_type" name="evidence_type" required>${evidenceOpts}</select>`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="repro_steps">${escapeHtml(isEn ? "Reproduction Steps & Measurements (required, 20..1200 chars)" : "可复现测试步骤与观测数据 repro_steps（必填，20–1200 字）")}</label>`,
-    `<textarea id="repro_steps" name="repro_steps" rows="5" required minlength="${COOKBOOK_SUBMISSION_LIMITS.reproStepsMin}" maxlength="${COOKBOOK_SUBMISSION_LIMITS.reproStepsMax}"></textarea>`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="evidence_url">${escapeHtml(isEn ? "Evidence HTTPS URL (required for video/wiki_reddit; secondary guide farms blocked)" : "证据 HTTPS 链接 evidence_url（video/wiki_reddit 必填；拒收二手攻略站）")}</label>`,
-    `<input type="url" id="evidence_url" name="evidence_url" maxlength="${COOKBOOK_SUBMISSION_LIMITS.evidenceUrlMax}" placeholder="poe2wiki.net / bilibili / youtube">`,
-    "</div>",
-    '<div class="form-group">',
-    `<label for="contributor">${escapeHtml(isEn ? "Contributor Handle (optional, <=32 chars)" : "署名昵称 contributor（选填，最多 32 字）")}</label>`,
-    `<input type="text" id="contributor" name="contributor" maxlength="${COOKBOOK_SUBMISSION_LIMITS.contributorMax}" placeholder="${escapeHtml(s.fieldContributorHint)}">`,
-    "</div>",
-    `<button type="submit" id="submit-btn" class="btn btn-primary">${escapeHtml(s.submitButton)}</button>`,
     "</form>",
     "</section>",
   ].join("\n");
 
   return renderPageShell({
     lang,
-    pageTitle: s.navSubmit,
+    pageTitle: s.submitPageTitle,
     activeNav: "submit",
     switchLangHref,
     mainHtml,
@@ -196,10 +371,11 @@ export function renderSubmissionReceiptHtml(options: {
   const submitHref = lang === "en" ? "/submit?lang=en" : "/submit";
   const switchLangHref = lang === "en" ? "/" : "/?lang=en";
   const statusMsg = status === "bridged_github" ? s.receiptStatusBridged : s.receiptStatusQueued;
+  const colon = lang === "en" ? ": " : "：";
 
   const issueLine =
     issueUrl !== undefined && isSafeHttpUrl(issueUrl)
-      ? `<p><strong>${escapeHtml(s.receiptIssueLabel)}:</strong> <a href="${escapeHtml(issueUrl)}" target="_blank" rel="noopener noreferrer nofollow">#${escapeHtml(String(issueNumber ?? ""))} (${escapeHtml(issueUrl)})</a></p>`
+      ? `<p><strong>${escapeHtml(s.receiptIssueLabel)}${colon}</strong><a href="${escapeHtml(issueUrl)}" target="_blank" rel="noopener noreferrer nofollow">#${escapeHtml(String(issueNumber ?? ""))} (${escapeHtml(issueUrl)})</a></p>`
       : "";
 
   const overlapHtml =
@@ -213,17 +389,20 @@ export function renderSubmissionReceiptHtml(options: {
       : "";
 
   const mainHtml = [
-    '<section class="form-card">',
-    `<h2>${escapeHtml(s.receiptTitle)}</h2>`,
-    `<div class="alert alert-ok">`,
-    `<p><strong>${escapeHtml(s.receiptIdLabel)}:</strong> <code>${escapeHtml(submissionId)}</code></p>`,
+    '<section class="editorial-sheet">',
+    `<p class="back-link-row"><a class="jump-link" href="${escapeHtml(browseHref)}">${escapeHtml(s.backToBrowse)}</a></p>`,
+    `<h2 class="page-heading">${escapeHtml(s.receiptTitle)}</h2>`,
+    '<div class="alert alert-ok">',
+    `<p><strong>${escapeHtml(s.receiptIdLabel)}${colon}</strong><code>${escapeHtml(submissionId)}</code></p>`,
     `<p>${escapeHtml(statusMsg)}</p>`,
     issueLine,
     "</div>",
     overlapHtml,
-    `<p><a class="btn btn-primary" href="${escapeHtml(browseHref)}">${escapeHtml(s.backToBrowse)}</a> <a class="btn" href="${escapeHtml(submitHref)}">${escapeHtml(s.navSubmit)}</a></p>`,
+    `<div class="sheet-actions"><a class="btn btn-primary" href="${escapeHtml(browseHref)}">${escapeHtml(s.backToBrowse)}</a><a class="jump-link" href="${escapeHtml(submitHref)}">${escapeHtml(s.navSubmit)}</a></div>`,
     "</section>",
-  ].join("\n");
+  ]
+    .filter((line) => line.length > 0)
+    .join("\n");
 
   return renderPageShell({
     lang,
@@ -242,26 +421,18 @@ export function renderSubmissionErrorHtml(options: {
 }): string {
   const { lang, message, fieldErrors, formErrors } = options;
   const s = getUiStrings(lang);
+  const browseHref = lang === "en" ? "/?lang=en" : "/";
   const submitHref = lang === "en" ? "/submit?lang=en" : "/submit";
   const switchLangHref = lang === "en" ? "/submit" : "/submit?lang=en";
 
-  const detailItems: string[] = [];
-  for (const err of formErrors ?? []) {
-    detailItems.push(`<li>${escapeHtml(err)}</li>`);
-  }
-  for (const [field, msgs] of Object.entries(fieldErrors ?? {})) {
-    for (const msg of msgs) {
-      detailItems.push(`<li><code>${escapeHtml(field)}</code>: ${escapeHtml(msg)}</li>`);
-    }
-  }
-  const detailsHtml =
-    detailItems.length > 0 ? `<ul class="field-error-list">${detailItems.join("")}</ul>` : "";
+  const detailsHtml = renderValidationErrorListHtml(fieldErrors, formErrors);
 
   const mainHtml = [
-    '<section class="form-card">',
-    `<h2>${escapeHtml(s.errorTitle)}</h2>`,
+    '<section class="editorial-sheet">',
+    `<p class="back-link-row"><a class="jump-link" href="${escapeHtml(browseHref)}">${escapeHtml(s.backToBrowse)}</a></p>`,
+    `<h2 class="page-heading">${escapeHtml(s.errorTitle)}</h2>`,
     `<div class="alert alert-err"><p>${escapeHtml(message)}</p>${detailsHtml}</div>`,
-    `<p><a class="btn btn-primary" href="${escapeHtml(submitHref)}">${escapeHtml(s.navSubmit)}</a></p>`,
+    `<div class="sheet-actions"><a class="btn btn-primary" href="${escapeHtml(submitHref)}">${escapeHtml(s.submitPageTitle)}</a></div>`,
     "</section>",
   ].join("\n");
 
