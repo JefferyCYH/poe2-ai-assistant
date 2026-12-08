@@ -14,6 +14,7 @@
     { "path": "./packages/importers" },
     { "path": "./packages/analyzer" },
     { "path": "./apps/cli" },
+    { "path": "./apps/cookbook" },
     { "path": "./apps/mcp" },
     { "path": "./tools/arch-lint" },
     { "path": "./tools/data-pipeline" },

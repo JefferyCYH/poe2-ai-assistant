@@ -1,0 +1,37 @@
+[Unit]
+Description=PoE2 Mechanics Cookbook Web Service (pob2-cookbook)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pob2cookbook
+Group=pob2cookbook
+StateDirectory=pob2-cookbook
+WorkingDirectory=/opt/pob2-cookbook/poe2
+Environment=NODE_ENV=production
+Environment=PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin
+Environment=POB2_COOKBOOK_HOST=127.0.0.1
+Environment=POB2_COOKBOOK_PORT=38421
+Environment=POB2_COOKBOOK_DATA_DIR=/var/lib/pob2-cookbook
+EnvironmentFile=/etc/pob2-cookbook/env
+ExecStart=/opt/node/bin/node /opt/pob2-cookbook/poe2/apps/cookbook/dist/src/cli.js
+Restart=on-failure
+RestartSec=3
+
+# Resource & OOM protection (isolated from pob2-mcp.service; steady RSS < 80M)
+MemoryMax=160M
+MemorySwapMax=64M
+CPUQuota=25%
+OOMScoreAdjust=600
+
+# Process hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pob2-cookbook
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

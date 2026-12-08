@@ -1,0 +1,29 @@
+{
+  "name": "@pob4agents/pob2-cookbook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "bin": {
+    "pob2-cookbook": "./dist/src/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/src/cli.js",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@pob4agents/core": "workspace:*",
+    "@pob4agents/schema": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}
