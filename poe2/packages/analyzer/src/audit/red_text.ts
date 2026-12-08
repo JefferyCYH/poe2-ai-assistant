@@ -433,6 +433,7 @@ function ingestPassives(probe: Readonly<Record<string, unknown>>, buckets: Triag
 function ingestCustomModsAndSkills(
   probe: Readonly<Record<string, unknown>>,
   buckets: TriageBuckets,
+  coversUnsimulatedSkill: (skillName: string, skillNameZh?: string) => boolean,
 ): void {
   for (const cm of readRecordArray(probe, "customMods")) {
     const line = readStringOr(cm, "line").trim();
@@ -464,6 +465,10 @@ function ingestCustomModsAndSkills(
     }
     const skillNameZh = readStringOr(sk, "skillNameZh").trim() || undefined;
     buckets.totalRawCount += 1;
+    if (coversUnsimulatedSkill(skillName, skillNameZh)) {
+      buckets.duplicate += 1;
+      continue;
+    }
     const isMain = readBooleanOr(sk, "isMainGroup", false);
     const reason = readStringOr(sk, "reason") || `${skillName} mechanic is not simulated by PoB2.`;
     const issue = readStringOr(sk, "issue");
@@ -504,11 +509,6 @@ export function triageRedTextWithCookbook(
     lowRelevance: [],
   };
 
-  const foxIndex = ingestFoxIdol(probe, buckets);
-  ingestItems(probe, foxIndex, options, buckets);
-  ingestPassives(probe, buckets);
-  ingestCustomModsAndSkills(probe, buckets);
-
   const cookbook = evaluateCookbookForBuild({
     probe,
     skillGroups: options.skillGroups,
@@ -521,6 +521,12 @@ export function triageRedTextWithCookbook(
     cookbookBundle: options.cookbookBundle,
     lang: options.lang,
   });
+
+  const foxIndex = ingestFoxIdol(probe, buckets);
+  ingestItems(probe, foxIndex, options, buckets);
+  ingestPassives(probe, buckets);
+  ingestCustomModsAndSkills(probe, buckets, cookbook.coversUnsimulatedSkill);
+
   for (const hit of cookbook.gateEntries) {
     buckets.totalRawCount += 1;
     // Highest core priority (0) so curated Cookbook gates are never crowded out by item/passive red-text.

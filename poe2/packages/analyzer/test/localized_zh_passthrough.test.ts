@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { EMPTY_COOKBOOK_RUNTIME_BUNDLE } from "@pob4agents/core";
 import { UnsupportedModsAuditSchema } from "@pob4agents/schema";
 import {
   detectDuplicateFreeSpiritGroups,
@@ -153,8 +154,12 @@ describe("analyzer and solver *Zh passthrough contracts", () => {
       unsimulatedSkills: [{ ...baseProbe.unsimulatedSkills[0], skillNameZh: "风暴之钟" }],
     };
 
-    const auditEn = triageRedTextProbe(baseProbe);
-    const auditZh = triageRedTextProbe(zhProbe);
+    const auditEn = triageRedTextProbe(baseProbe, {
+      cookbookBundle: EMPTY_COOKBOOK_RUNTIME_BUNDLE,
+    });
+    const auditZh = triageRedTextProbe(zhProbe, {
+      cookbookBundle: EMPTY_COOKBOOK_RUNTIME_BUNDLE,
+    });
 
     assert.equal(auditZh.gate.gateKey, auditEn.gate.gateKey);
     const parsedZh = UnsupportedModsAuditSchema.parse(auditZh);

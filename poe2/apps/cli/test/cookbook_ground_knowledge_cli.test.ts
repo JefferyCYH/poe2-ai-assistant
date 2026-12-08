@@ -74,19 +74,40 @@ describe("Cookbook CLI integration: ground, knowledge status/audit/show, and dia
     assert.equal(zhRes.code, 0, zhRes.stderr);
     assert.ok(zhRes.stdout.includes("verglas-ice-crystal-extra-cold"));
     assert.ok(zhRes.stdout.includes("Verified Mechanics Cookbook Matches"));
+
+    const rampageRes = await captureCli(["ground", "Rampage", "--json"], { env, runtimeDir });
+    assert.equal(rampageRes.code, 0, rampageRes.stderr);
+    const rampageParsed = GroundCookbookJsonSchema.parse(JSON.parse(rampageRes.stdout));
+    assert.ok(
+      rampageParsed.cookbookEntries.some((e) => e.slug === "rampage-stomp-cadence-speed-scaling"),
+    );
+
+    const bellRes = await captureCli(["ground", "风雷钟", "--json"], { env, runtimeDir });
+    assert.equal(bellRes.code, 0, bellRes.stderr);
+    const bellParsed = GroundCookbookJsonSchema.parse(JSON.parse(bellRes.stdout));
+    assert.ok(
+      bellParsed.cookbookEntries.some((e) => e.slug === "tempest-bell-shockwave-and-ailment-extra"),
+    );
+
+    const slamRes = await captureCli(["ground", "余震溢出", "--json"], { env, runtimeDir });
+    assert.equal(slamRes.code, 0, slamRes.stderr);
+    const slamParsed = GroundCookbookJsonSchema.parse(JSON.parse(slamRes.stdout));
+    assert.ok(
+      slamParsed.cookbookEntries.some((e) => e.slug === "surpassing-slam-aftershocks-unsimulated"),
+    );
   });
 
   it("reports Cookbook evidence tiers and stale counts in `pob2 knowledge status/audit/show`", async () => {
     const statusJson = await captureCli(["knowledge", "status", "--json"], { env, runtimeDir });
     assert.equal(statusJson.code, 0, statusJson.stderr);
     const statusParsed = KnowledgeStatusCookbookSchema.parse(JSON.parse(statusJson.stdout));
-    assert.equal(statusParsed.cookbook.active, 3);
-    assert.equal(statusParsed.cookbook.byEvidenceTier.engine_verified, 1);
-    assert.equal(statusParsed.cookbook.byEvidenceTier.empirical_verified, 2);
+    assert.equal(statusParsed.cookbook.active, 12);
+    assert.equal(statusParsed.cookbook.byEvidenceTier.engine_verified, 9);
+    assert.equal(statusParsed.cookbook.byEvidenceTier.empirical_verified, 3);
 
     const statusText = await captureCli(["knowledge", "status"], { env, runtimeDir });
     assert.equal(statusText.code, 0, statusText.stderr);
-    assert.ok(statusText.stdout.includes("empirical_verified=2"));
+    assert.ok(statusText.stdout.includes("empirical_verified=3"));
 
     const auditStale = await captureCli(["knowledge", "audit", "--patch", "1.0", "--json"], {
       env,
@@ -94,7 +115,11 @@ describe("Cookbook CLI integration: ground, knowledge status/audit/show, and dia
     });
     assert.equal(auditStale.code, 0, auditStale.stderr);
     const auditParsed = KnowledgeAuditCookbookSchema.parse(JSON.parse(auditStale.stdout));
-    assert.equal(auditParsed.cookbook.staleByPatch, 3);
+    assert.equal(auditParsed.cookbook.staleByPatch, 11);
+    assert.equal(
+      auditParsed.cookbook.staleSlugs.includes("surpassing-slam-aftershocks-unsimulated"),
+      false,
+    );
     assert.ok(auditParsed.findings.some((f) => f.includes("glacial-bolt-crystal-overlap-500ms")));
 
     const auditStrictFail = await captureCli(

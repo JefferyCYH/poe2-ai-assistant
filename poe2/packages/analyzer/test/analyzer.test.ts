@@ -72,7 +72,11 @@ describe("@pob4agents/analyzer — core inspection, golden summary/diagnose & de
     assert.ok(!diag.notes.text.includes("^xFF8800"));
     assert.equal(diag.redTextGate.required, true);
     assert.equal(diag.audit.unsupportedMods.coreSuspects.length, 1);
-    assert.equal(diag.audit.unsupportedMods.coreSuspects[0]?.sourceName, "Tempest Bell");
+    assert.equal(diag.audit.unsupportedMods.coreSuspects[0]?.kind, "cookbook_gate");
+    assert.equal(
+      diag.audit.unsupportedMods.coreSuspects[0]?.cookbookSlug,
+      "tempest-bell-shockwave-and-ailment-extra",
+    );
 
     // Parameterless baseline read stays valid under #TG-TS3.
     const baseline = await inspectBaseline(transport);

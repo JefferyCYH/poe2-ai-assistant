@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AppError, type BridgeTransport, err, ok } from "@pob4agents/core";
+import {
+  AppError,
+  type BridgeTransport,
+  EMPTY_COOKBOOK_RUNTIME_BUNDLE,
+  err,
+  ok,
+} from "@pob4agents/core";
 import { DiagnoseOutputSchema, UnsupportedModsAuditSchema } from "@pob4agents/schema";
 import { classifyWeaponSetSwapFinding } from "../src/audit/rules.js";
 import { diagnoseBuild, triageRedTextProbe } from "../src/index.js";
@@ -183,38 +189,41 @@ describe("untranslated CJK CORE promotion and WeGame diagnose UX guidance", () =
 
     // Alongside 3 higher-priority core entries (Ascendancy=1, Main Unsimulated Skill=2, English Unique=3):
     // untranslated rares (priority 5) must NOT evict any of the 3 higher-priority core suspects.
-    const crowded = triageRedTextProbe({
-      passives: [
-        {
-          nodeId: 201,
-          dn: "Core Ascendancy",
-          nodeType: "Notable",
-          ascendancyName: "Invoker",
-          allocMode: 0,
-          activeWeaponSet: 1,
-          line: "Unmodeled Ascendancy Core Rule",
-        },
-      ],
-      unsimulatedSkills: [
-        {
-          skillName: "Tempest Bell",
-          groupIndex: 1,
-          isMainGroup: true,
-          reason: "Bell cadence unsimulated.",
-        },
-      ],
-      items: [
-        ...untranslatedRares,
-        {
-          slot: "Amulet",
-          itemId: 24,
-          itemName: "Core Unique Amulet",
-          rarity: "UNIQUE",
-          inWeaponSetActive: true,
-          line: "All Lightning Damage is Converted to Chaos instead",
-        },
-      ],
-    });
+    const crowded = triageRedTextProbe(
+      {
+        passives: [
+          {
+            nodeId: 201,
+            dn: "Core Ascendancy",
+            nodeType: "Notable",
+            ascendancyName: "Invoker",
+            allocMode: 0,
+            activeWeaponSet: 1,
+            line: "Unmodeled Ascendancy Core Rule",
+          },
+        ],
+        unsimulatedSkills: [
+          {
+            skillName: "Tempest Bell",
+            groupIndex: 1,
+            isMainGroup: true,
+            reason: "Bell cadence unsimulated.",
+          },
+        ],
+        items: [
+          ...untranslatedRares,
+          {
+            slot: "Amulet",
+            itemId: 24,
+            itemName: "Core Unique Amulet",
+            rarity: "UNIQUE",
+            inWeaponSetActive: true,
+            line: "All Lightning Damage is Converted to Chaos instead",
+          },
+        ],
+      },
+      { cookbookBundle: EMPTY_COOKBOOK_RUNTIME_BUNDLE },
+    );
 
     assert.equal(crowded.coreSuspects.length, 3);
     const coreNames = new Set(crowded.coreSuspects.map((e) => e.sourceName));

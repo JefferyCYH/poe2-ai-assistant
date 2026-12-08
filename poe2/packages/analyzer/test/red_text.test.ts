@@ -15,7 +15,14 @@ import {
   triageRedTextProbe,
   whatIfConfig,
 } from "@pob4agents/analyzer";
-import { isRecord, isUnknownArray, ownValue, readStringOr, xmlToShareCode } from "@pob4agents/core";
+import {
+  EMPTY_COOKBOOK_RUNTIME_BUNDLE,
+  isRecord,
+  isUnknownArray,
+  ownValue,
+  readStringOr,
+  xmlToShareCode,
+} from "@pob4agents/core";
 import { BridgeClient, isValidEngineDir } from "@pob4agents/lua-bridge";
 import {
   DiagnoseOutputSchema,
@@ -451,12 +458,15 @@ describe("@pob4agents/analyzer — PoE2 red-text triage, single-source dedup & w
       ],
     };
 
-    const run1 = triageRedTextProbe(probe);
-    const run2 = triageRedTextProbe({
-      ...probe,
-      items: [...probe.items].reverse(),
-      passives: [...probe.passives].reverse(),
-    });
+    const run1 = triageRedTextProbe(probe, { cookbookBundle: EMPTY_COOKBOOK_RUNTIME_BUNDLE });
+    const run2 = triageRedTextProbe(
+      {
+        ...probe,
+        items: [...probe.items].reverse(),
+        passives: [...probe.passives].reverse(),
+      },
+      { cookbookBundle: EMPTY_COOKBOOK_RUNTIME_BUNDLE },
+    );
 
     assert.equal(run1.coreSuspects.length, 3);
     assert.ok(run1.coreSuspects.some((e) => e.sourceName === "Tempest Bell"));

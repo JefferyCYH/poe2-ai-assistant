@@ -52,6 +52,7 @@ export interface CookbookTriageOutput {
   readonly gateEntries: readonly { readonly slug: string; readonly entry: RedTextModEntry }[];
   readonly notes: readonly DiagnoseCookbookNote[];
   readonly warnings: readonly string[];
+  readonly coversUnsimulatedSkill: (skillName: string, skillNameZh?: string) => boolean;
 }
 
 function pushNonEmpty(target: string[], raw: string | undefined): void {
@@ -432,12 +433,13 @@ function resolveRuntimeCookbookBundle(input: CookbookTriageInput): {
 export function evaluateCookbookForBuild(input: CookbookTriageInput): CookbookTriageOutput {
   const { bundle, loadWarning } = resolveRuntimeCookbookBundle(input);
   const warnings = loadWarning !== undefined ? [loadWarning] : [];
+  const neverCovers = (): boolean => false;
   if (bundle.entries.length === 0) {
-    return { gateEntries: [], notes: [], warnings };
+    return { gateEntries: [], notes: [], warnings, coversUnsimulatedSkill: neverCovers };
   }
   const signals = collectCookbookSignalsFromBuild(input);
   if (signals.skills.length === 0 && signals.items.length === 0 && signals.passives.length === 0) {
-    return { gateEntries: [], notes: [], warnings };
+    return { gateEntries: [], notes: [], warnings, coversUnsimulatedSkill: neverCovers };
   }
 
   const probeTreeVer = readStringOr(input.probe, "treeVersion").trim();
@@ -467,9 +469,37 @@ export function evaluateCookbookForBuild(input: CookbookTriageInput): CookbookTr
     return { slug: entry.slug, entry: redEntry };
   });
 
+  const gateOnlyBundle: CookbookRuntimeBundle = {
+    schemaVersion: 1,
+    generatedFrom: "matched_gates",
+    counts: {
+      total: matched.gates.length,
+      active: matched.gates.length,
+      needsReverify: 0,
+      upstreamFixed: 0,
+      retired: 0,
+    },
+    entries: matched.gates.map((g) => g.entry),
+    archived: [],
+  };
+  const coversUnsimulatedSkill =
+    gateOnlyBundle.entries.length === 0
+      ? neverCovers
+      : (skillName: string, skillNameZh?: string): boolean => {
+          const probeSkills = skillNameZh !== undefined ? [skillName, skillNameZh] : [skillName];
+          return (
+            matchCookbookForBuild(
+              gateOnlyBundle,
+              { skills: probeSkills, items: [], passives: [] },
+              { enginePatch },
+            ).gates.length > 0
+          );
+        };
+
   return {
     gateEntries,
     notes: matched.notes,
     warnings,
+    coversUnsimulatedSkill,
   };
 }

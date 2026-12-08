@@ -101,8 +101,8 @@ describe("public cookbook browser, API & XSS defenses", () => {
     if (!isRecord(json)) return;
     assert.equal(json.ok, true);
     assert.equal(json.service, "pob2-cookbook");
-    assert.equal(typeof json.entriesLoaded === "number" && json.entriesLoaded >= 3, true);
-    assert.equal(typeof json.activeCount === "number" && json.activeCount >= 3, true);
+    assert.equal(json.entriesLoaded, 12);
+    assert.equal(json.activeCount, 12);
     assert.equal(json.githubBridgeConfigured, false);
     assert.equal(json.trustCfProxy, false);
     assert.equal(json.loopbackFallbackCount, 0);
@@ -150,12 +150,16 @@ describe("public cookbook browser, API & XSS defenses", () => {
     const sevBody: unknown = await bySeverity.json();
     assert.equal(isRecord(sevBody) && Array.isArray(sevBody.entries), true);
     if (!isRecord(sevBody) || !Array.isArray(sevBody.entries)) return;
-    assert.equal(sevBody.filtered, 1);
-    const gateEntry = sevBody.entries[0];
-    assert.equal(
-      isRecord(gateEntry) && gateEntry.slug === "glacial-bolt-crystal-overlap-500ms",
-      true,
-    );
+    assert.equal(sevBody.filtered, 4);
+    const gateSlugs = sevBody.entries
+      .filter((entry): entry is Record<string, unknown> => isRecord(entry))
+      .map((entry) => entry.slug);
+    assert.deepEqual(gateSlugs, [
+      "glacial-bolt-crystal-overlap-500ms",
+      "meta-energy-trigger-rate-unsimulated",
+      "rampage-stomp-cadence-speed-scaling",
+      "tempest-bell-shockwave-and-ailment-extra",
+    ]);
 
     const htmlFiltered = await fetch(`${running.url}/?category=support&status=active`);
     const html = await htmlFiltered.text();

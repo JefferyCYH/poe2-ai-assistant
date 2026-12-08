@@ -682,4 +682,51 @@ describe("Cookbook diagnose triage: migrated rules & cross-patch auto-downgrade"
       fs.rmSync(tmpAssets, { recursive: true, force: true });
     }
   });
+
+  it("deduplicates red_text_probe unsimulatedSkills when covered by curated cookbook_gate entries", () => {
+    const res = triageRedTextWithCookbook(
+      {
+        activeWeaponSet: 1,
+        unsimulatedSkills: [
+          {
+            skillName: "Tempest Bell",
+            isMainGroup: true,
+            issue: "#2123",
+            reason: "Bell cadence unsimulated.",
+          },
+          {
+            skillName: "Cast on Critical (Meta Energy)",
+            isMainGroup: true,
+            issue: "#181/#2166",
+            reason: "Meta energy unsimulated.",
+          },
+          {
+            skillName: "Infernal Cry",
+            isMainGroup: true,
+            issue: "#714",
+            reason: "Exert cadence unsimulated.",
+          },
+        ],
+      },
+      { enginePatch: "0.5.5" },
+    );
+
+    assert.equal(res.audit.gate.required, true);
+    assert.equal(res.audit.filteredByRule.duplicate, 2);
+    assert.equal(res.audit.coreSuspects.length, 3);
+    assert.equal(res.audit.coreSuspects.filter((e) => e.kind === "cookbook_gate").length, 2);
+    assert.ok(
+      res.audit.coreSuspects.some(
+        (e) => e.cookbookSlug === "tempest-bell-shockwave-and-ailment-extra",
+      ),
+    );
+    assert.ok(
+      res.audit.coreSuspects.some((e) => e.cookbookSlug === "meta-energy-trigger-rate-unsimulated"),
+    );
+    assert.ok(
+      res.audit.coreSuspects.some(
+        (e) => e.kind === "unsimulated_mechanic" && e.sourceName === "Infernal Cry",
+      ),
+    );
+  });
 });

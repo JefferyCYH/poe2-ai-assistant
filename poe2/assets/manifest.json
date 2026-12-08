@@ -153,8 +153,8 @@
     },
     {
       "file": "data/mechanics_cookbook.json.gz",
-      "bytes": 1999,
-      "sha256": "38d9f5a71d89f179e615f7607fb367e3b2635f14559c259532d3172e9503e4e1"
+      "bytes": 8430,
+      "sha256": "901b6ecbb4a9244c1a00f93d3608eb2129c4939ad70227dd3469270d33881370"
     },
     {
       "file": "data/mechanics_facts.json",

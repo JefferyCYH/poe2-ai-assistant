@@ -7,8 +7,14 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
-import { isRecord, validateCookbookCollection, validateCookbookEntry } from "@pob4agents/core";
+import {
+  isRecord,
+  matchCookbookForBuild,
+  validateCookbookCollection,
+  validateCookbookEntry,
+} from "@pob4agents/core";
 import { type CookbookEntryFrontmatter, CookbookRuntimeBundleSchema } from "@pob4agents/schema";
+import { groundQuery } from "../src/index.js";
 
 function resolvePoe2Root(): string {
   let cursor = path.dirname(fileURLToPath(import.meta.url));
@@ -159,9 +165,87 @@ describe("Cookbook SSOT runtime bundle schema & core/compiler security parity", 
       return;
     }
     const bundle = parsed.data;
-    assert.equal(bundle.entries.length, 3);
-    assert.equal(bundle.counts.active, 3);
+    assert.equal(bundle.entries.length, 12);
+    assert.equal(bundle.counts.active, 12);
+    assert.equal(bundle.entries.filter((e) => e.severity === "gate").length, 4);
+    assert.equal(bundle.entries.filter((e) => e.severity === "advisory").length, 8);
+    const rawBundleText = JSON.stringify(bundle).toLowerCase();
+    assert.equal(rawBundleText.includes("undying hate"), false);
+    assert.equal(rawBundleText.includes("heroic tragedy"), false);
+    assert.equal(rawBundleText.includes("不朽之恨"), false);
+    assert.equal(rawBundleText.includes("英雄的悲歌"), false);
     assert.deepEqual(validateCookbookCollection(bundle.entries), []);
+  });
+
+  it("matches new gate/advisory exemplars across 0.5.5 and 1.0.0 patches and surfaces them via groundQuery", () => {
+    const rawJson: unknown = JSON.parse(
+      zlib.gunzipSync(fs.readFileSync(COMMITTED_BUNDLE_PATH)).toString("utf8"),
+    );
+    const bundle = CookbookRuntimeBundleSchema.parse(rawJson);
+
+    const gateCases: ReadonlyArray<readonly [string, string]> = [
+      ["Rampage", "rampage-stomp-cadence-speed-scaling"],
+      ["横冲直撞", "rampage-stomp-cadence-speed-scaling"],
+      ["Cast on Critical", "meta-energy-trigger-rate-unsimulated"],
+      ["暴击时施放", "meta-energy-trigger-rate-unsimulated"],
+      ["Tempest Bell", "tempest-bell-shockwave-and-ailment-extra"],
+      ["风雷钟", "tempest-bell-shockwave-and-ailment-extra"],
+    ];
+
+    for (const [skill, expectedSlug] of gateCases) {
+      const hit055 = matchCookbookForBuild(
+        bundle,
+        { skills: [skill], items: [], passives: [] },
+        { enginePatch: "0.5.5" },
+      );
+      assert.ok(
+        hit055.gates.some((g) => g.entry.slug === expectedSlug),
+        `Expected '${skill}' to match gate '${expectedSlug}' under 0.5.5`,
+      );
+
+      const hit100 = matchCookbookForBuild(
+        bundle,
+        { skills: [skill], items: [], passives: [] },
+        { enginePatch: "1.0.0" },
+      );
+      assert.equal(
+        hit100.gates.length,
+        0,
+        `Expected '${skill}' 0.5.5 gate to auto-downgrade under 1.0.0`,
+      );
+      const downgraded = hit100.notes.find((n) => n.slug === expectedSlug);
+      assert.ok(downgraded !== undefined, `Expected downgraded note '${expectedSlug}' under 1.0.0`);
+      assert.equal(downgraded.stale, true);
+      assert.equal(downgraded.downgradedFromGate, true);
+    }
+
+    // Surpassing Slam Aftershocks is verified for 1.0.0 and must NOT be stale under 1.0.0.
+    const slamHit100 = matchCookbookForBuild(
+      bundle,
+      { skills: ["Tectonic Slams"], items: [], passives: ["Earthbreaker"] },
+      { enginePatch: "1.0.0" },
+    );
+    assert.equal(slamHit100.gates.length, 0);
+    const slamNote = slamHit100.notes.find(
+      (n) => n.slug === "surpassing-slam-aftershocks-unsimulated",
+    );
+    assert.ok(slamNote !== undefined);
+    assert.equal(slamNote.stale, false);
+
+    // EN and ZH grounding queries hit the new exemplars cleanly.
+    const groundCases: ReadonlyArray<readonly [string, string]> = [
+      ["Rampage", "rampage-stomp-cadence-speed-scaling"],
+      ["风雷钟", "tempest-bell-shockwave-and-ailment-extra"],
+      ["余震溢出", "surpassing-slam-aftershocks-unsimulated"],
+    ];
+    for (const [query, expectedSlug] of groundCases) {
+      const res = groundQuery(query, { limit: 5 });
+      assert.equal(res.ok, true);
+      assert.ok(
+        res.cookbookEntries.some((e) => e.slug === expectedSlug),
+        `Expected groundQuery('${query}') to return '${expectedSlug}'`,
+      );
+    }
   });
 
   it("keeps @pob4agents/core validator and data-pipeline cookbook compiler aligned on all negative security fixtures", () => {
