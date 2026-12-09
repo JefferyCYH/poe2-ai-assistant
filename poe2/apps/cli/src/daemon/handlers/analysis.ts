@@ -46,6 +46,7 @@ import type { DaemonRpcHost } from "../types.js";
 import { registerAblateHandler } from "./ablate.js";
 import { requireBridgePool } from "./engine.js";
 import { registerItemEvalHandlers } from "./item_eval.js";
+import { registerRingUpgradeHandler } from "./ring_upgrade.js";
 import { handleTreeOptimizeRpc } from "./tree_optimize.js";
 import { runKeepingRev, wrapBridgeClientAsAnalyzerWorker } from "./worker_bridge.js";
 
@@ -363,6 +364,7 @@ function registerMutationAndItemRpcHandlers(host: DaemonRpcHost): void {
 }
 
 export function registerAnalysisRpcHandlers(host: DaemonRpcHost): void {
+  registerRingUpgradeHandler(host);
   const buildResolver = (offline?: boolean) =>
     createBuildSourceResolver({
       engineDir: host.engineDir,

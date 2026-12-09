@@ -108,6 +108,18 @@ export const DAEMON_RPC_PARAMS = {
   notes: TargetOnly,
   summary: z.object({ ...target, full: bool }),
   audit: z.object({ ...target, overcap: num, chaos_floor: num, all_red: bool }),
+  ring_upgrade: z.object({
+    ...target,
+    slot: z.enum(["Ring 1", "Ring 2"]),
+    league: str,
+    generate_query: bool,
+    snapshot: str,
+    red_text_ack: str,
+    items: z
+      .array(z.object({ id: z.string().min(1), itemText: z.string().min(1).max(16384) }))
+      .max(50)
+      .nullish(),
+  }),
   slot_red_text_gate: z.object({ ...target, red_text_ack: str }),
   diagnose: z.object({
     ...target,

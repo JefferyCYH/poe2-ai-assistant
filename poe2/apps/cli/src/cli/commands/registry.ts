@@ -45,7 +45,7 @@ const COMMAND_GROUPS: ReadonlyArray<{
   },
   {
     title: "Endgame Tablets, Regex, Relics & Trade2 (securable)",
-    names: ["tablet", "regex", "relic", "trade"],
+    names: ["tablet", "regex", "relic", "trade", "upgrade"],
   },
   {
     title: "Offline Mechanics Grounding & Encyclopedia",
@@ -84,7 +84,7 @@ export class DefaultCommandRegistry implements CliCommandRegistry {
       `${CLI_NAME} ${version} (poe2) — Headless Path of Exile 2 (0.5.5+) CLI`,
       "Global: [--json] [--compact] [--fields <p1,p2>] [--section <s1,s2>] [--out <file>] [--offline] [--quiet|-q] [-V|--version] [-h|--help]",
       "Input Guard (#TG-TS1): >4,096-char bare inline strings rejected; pass --clipboard, @<file>, or '-' (stdin).",
-      "Trade2 Lock: all tablet/trade queries hard-lock status.option='securable' (Instant Buyout only; --status/--cookie/--poesessid forbidden).",
+      "Trade2 Lock: all tablet/trade/upgrade queries hard-lock status.option='securable' (Instant Buyout only; --status/--cookie/--poesessid forbidden).",
       "",
       "Commands:",
     ];

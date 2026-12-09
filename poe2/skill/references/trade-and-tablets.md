@@ -23,6 +23,14 @@ pob2 trade recommend --slot S [--league L] [--budget N --currency exalted|divine
   - Damage-first user priority -> `0` to `0.25`
   - Otherwise infer from the build (thin EHP / uncapped resistances -> higher weight). If unsure, run `0.5` and `1` and compare. Always state which `--ehp-weight` was used and why; DPS% and EHP% deltas are reported either way.
 
+### Verified rare ring upgrade
+
+Use `pob2 upgrade ring --slot "Ring 1" --target main --realm intl --budget 30 --json` with a loaded BD. Use `--min-fire-res` / `--min-cold-res` / `--min-lightning-res` / `--min-chaos-res` for floors, `--min-str` / `--min-dex` / `--min-int` for attributes, and `--min-dps-pct` / `--min-ehp-pct` for performance. By default preserve effective resistances and do not lose DPS or EHP. `--query` is only a search override; every recommended ring must be recomputed in PoB.
+
+International `--want "血量至少100，火抗至少30%"` adds explicit minimums on the **ring**, not post-equip character floors. Check resolved IDs and minimums in `market.affixFilters` using `--offline` before live search. Unknown or ambiguous clauses stop the command; do not retry by omitting them. Use either `--want` or `--query`, not both.
+
+Use `best` only on `buy_finished` and explain the budget currency, separate gold fee, and cap based on at least three other comparable sampled sellers' **asking** prices. Treat `wait` or an L0 link as no confirmed deal; never claim a purchase or offer was made. Optional `--craft-base`, `--craft-ilvl` and repeated `--craft-want` preview a route, but cannot establish an equivalent finished ring. Do not judge craft vs. buy on these modeled costs alone.
+
 ## 2. Tri-Realm `POB2_*` Auth, Host Allowlists & Graceful Degradation
 | Realm | Env Variable (never CLI argv) | Strict Host Allowlist | Without Cookie / On `401`/`403` |
 | :--- | :--- | :--- | :--- |

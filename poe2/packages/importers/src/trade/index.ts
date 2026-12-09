@@ -25,7 +25,13 @@ export {
   isAllowedRealmCookieTarget,
   type Trade2AuthProvider,
 } from "./live/auth_guard.js";
-export { computeRobustPriceBand, deduplicateListingsByAccount } from "./live/listings_valuation.js";
+export {
+  type CompactListingRow,
+  compactTradeListing,
+  computeRobustPriceBand,
+  deduplicateListingsByAccount,
+  tradeListingToPob2ItemText,
+} from "./live/listings_valuation.js";
 export {
   type EvaluatedCandidateItem,
   priceSingleItem,

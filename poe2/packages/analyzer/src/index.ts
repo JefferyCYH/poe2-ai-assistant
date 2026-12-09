@@ -245,6 +245,14 @@ export {
   type V1ComparisonSnapshot,
 } from "./craft_v2_orchestrator.js";
 export {
+  assessRingListings,
+  RING_MEDIAN_PRICE_FACTOR,
+  RING_MIN_COMPARABLE_SELLERS,
+  type RingStats,
+  readRingStats,
+  resolveRingFloors,
+} from "./eval/ring_upgrade.js";
+export {
   computeShortestPathHops,
   discoverRuntimeTreeTopology,
   findNodesInRadius,

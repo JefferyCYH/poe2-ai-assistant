@@ -20,6 +20,7 @@ import { registerGroundAndDataCommands } from "./ground_data.js";
 import { registerKnowledgeCommands } from "./knowledge.js";
 import { registerLifecycleCommands } from "./lifecycle.js";
 import { DefaultCommandRegistry } from "./registry.js";
+import { registerUpgradeCommands } from "./trade/ring_upgrade.js";
 import { registerTradeCommands } from "./trade/trade.js";
 
 export { registerAblateCommands } from "./builds/ablate.js";
@@ -66,6 +67,7 @@ export function createDefaultCommandRegistry(): CliCommandRegistry {
   registerTabletCommands(registry);
   registerRegexAndRelicCommands(registry);
   registerTradeCommands(registry);
+  registerUpgradeCommands(registry);
   registerGroundAndDataCommands(registry);
   registerKnowledgeCommands(registry);
   registerCookbookCommands(registry);

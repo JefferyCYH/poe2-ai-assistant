@@ -254,6 +254,12 @@ GitHub `bootstrap --engine-ref <ref>` switches an existing installation when the
 
 ---
 
+### TS-only extension: `upgrade ring`
+
+There is no oracle case for this command; do not change the recorded snapshots. The read-only `ring_upgrade` daemon action (protocol 4) pins the search to a loaded build revision and committed-code hash. It uses `trade_eval_items` with opt-in constraint output; the legacy non-opt-in payload is unchanged. The CLI never returns `buy_finished` without matching the revision stamp, checking the actual listing in PoB and establishing a same-currency cap from three other independent comparable sellers. L0-only or unverifiable results are `wait`; optional craft modeling is explicitly not equivalent to a verified finished item. See [the trade guide](../../docs/guides/trade.md#pob2-upgrade-ring).
+
+International `--want` parses explicit ring-affix minimums in English or supported Chinese names/aliases and adds a separate Trade2 `and` group without replacing PoB weights or character floors. Report resolved IDs and thresholds in `market.affixFilters`, including L0/offline. Bad, duplicate or ambiguous clauses and `--want` with `--query` fail before search. Exact Chinese crafting shortcuts (e.g. `T1 血量`) share the alias resolver; market parsing never uses the crafting solver’s fuzzy fallback.
+
 ## 8. Empirical Pitfalls & Regression Contracts (`#34-B1 ~ #34-B6`)
 
 Six empirical defects/boundaries exposed by tri-realm real-build & clipboard fixtures MUST be enforced natively in TypeScript (never reproducing Python bugs):

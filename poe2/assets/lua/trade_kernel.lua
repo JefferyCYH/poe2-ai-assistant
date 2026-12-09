@@ -141,10 +141,23 @@ local function full_dps_groups(build)
 	return picked
 end
 
-local function set_full_dps(build, groups, state)
-	for _, g in ipairs(groups) do g.includeInFullDPS = state end
+local function recalc_full_dps(build)
 	build.buildFlag = true
 	get_build()
+end
+
+local function with_full_dps(build, groups, fn)
+	local previous = {}
+	for i, g in ipairs(groups) do previous[i] = g.includeInFullDPS end
+	local ok, res = pcall(function()
+		for _, g in ipairs(groups) do g.includeInFullDPS = true end
+		recalc_full_dps(build)
+		return fn()
+	end)
+	-- Restore the exact flags, including nil; false changes the exported BD XML.
+	for i, g in ipairs(groups) do g.includeInFullDPS = previous[i] end
+	recalc_full_dps(build)
+	return ok, res
 end
 
 local function group_labels(groups)
@@ -165,8 +178,14 @@ local function generate_query(build, slot, slot_name, params)
 
 	local captured_json, captured_err = nil, nil
 	tqg.requesterContext = { slotName = slot_name }
-	tqg.requesterCallback = function(_ctx, query_json, err_msg)
-		captured_json, captured_err = query_json, err_msg
+	tqg.requesterCallback = function(_ctx, query_payload, err_msg)
+		-- Newer PoB hands the trade tab a query table; older builds handed it JSON.
+		if type(query_payload) == "table" then
+			query_payload = dkjson.encode(query_payload.query and query_payload or {
+				query = query_payload, sort = { ["statgroup.0"] = "desc" },
+			})
+		end
+		captured_json, captured_err = query_payload, err_msg
 	end
 	local options = {
 		includeCorrupted = params.includeCorrupted == true,
@@ -210,11 +229,9 @@ local function handle_trade_generate_query(params)
 	if not auto_groups then
 		return generate_query(build, slot, slot_name, params)
 	end
-	local ok, res = pcall(function()
-		set_full_dps(build, auto_groups, true)
+	local ok, res = with_full_dps(build, auto_groups, function()
 		return generate_query(build, slot, slot_name, params)
 	end)
-	set_full_dps(build, auto_groups, false)
 	if not ok then error(res, 0) end
 	res.autoFullDps = true
 	res.fullDpsSkills = group_labels(auto_groups)
@@ -254,8 +271,46 @@ local function dps_key(base_out)
 	return "CombinedDPS"
 end
 
+-- Explicit opt-in: legacy trade recommend/ablate payloads stay unchanged.
+local function ring_stats(out)
+	local values = json_obj({})
+	for _, key in ipairs({ "FireResist", "ColdResist", "LightningResist", "ChaosResist", "Str", "Dex", "Int" }) do
+		if finite(out[key]) then values[key] = tonumber(out[key]) end
+	end
+	return values
+end
+
+local function ring_rejection(build, item)
+	local level = tonumber(build.characterLevel)
+	local required = tonumber(item.requirements and item.requirements.level)
+	if not (finite(level) and finite(required)) then return "missing_level_requirement" end
+	if required > level then return "level_requirement" end
+	for _, key in ipairs({ "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines", "classRequirementModLines" }) do
+		for _, line in ipairs(item[key] or {}) do
+			if line.extra and line.extra ~= "" then return "unparsed_mod" end
+			if key == "classRequirementModLines" then return "class_requirement" end
+		end
+	end
+	return nil
+end
+
+local function attribute_rejection(out)
+	for _, key in ipairs({ "Str", "Dex", "Int" }) do
+		-- Req*String is set to 0 by CalcPerform even when Req* is absent (no requirement).
+		local required = out["Req" .. key] or out["Req" .. key .. "String"]
+		if not (finite(out[key]) and finite(required)) then return "missing_attribute_requirement" end
+		if tonumber(out[key]) < tonumber(required) then return "attribute_requirement" end
+	end
+	return nil
+end
+
 -- PoB2 TradeQuery:GetResultEvaluation: swap each listing into the slot and compare outputs.
 local function eval_items(build, slot_name, params)
+	local ring_mode = params.includeRingConstraints == true
+	if ring_mode then
+		local slot = build.itemsTab and build.itemsTab.slots and build.itemsTab.slots[slot_name]
+		if not slot or slot.inactive then error("Ring slot unavailable in the active item set", 0) end
+	end
 	local power_stat, stat_weights = build_stat_weights(build, params)
 	local calc_func, base_out = build.calcsTab:GetMiscCalculator()
 	local base_score = weighted_ratio(build, base_out, base_out, stat_weights)
@@ -277,11 +332,19 @@ local function eval_items(build, slot_name, params)
 		elseif not build.itemsTab:IsItemValidForSlot(item, slot_name) then
 			row.reason = "invalid_for_slot"
 		else
-			local ok_c, out = pcall(calc_func, { repSlotName = slot_name, repItem = item })
-			if not ok_c or type(out) ~= "table" then
+			local rejection = ring_mode and ring_rejection(build, item) or nil
+			local ok_c, out
+			if not rejection then ok_c, out = pcall(calc_func, { repSlotName = slot_name, repItem = item }) end
+			if rejection then
+				row.reason = rejection
+			elseif not ok_c or type(out) ~= "table" then
 				row.reason = "calc_failed"
 			else
-				row.valid = true
+				if ring_mode then
+					row.after = ring_stats(out)
+					row.reason = attribute_rejection(out)
+				end
+				row.valid = row.reason == nil
 				row.scoreDelta = weighted_ratio(build, base_out, out, stat_weights) - base_score
 				local key = dps_key(base_out)
 				row.dpsPct = pct_delta(base_out[key], out[key])
@@ -297,6 +360,8 @@ local function eval_items(build, slot_name, params)
 		-- PoB2 scores an infinite base EHP as 0, so the EHP weight silently stops counting.
 		baseEhpInfinite = not finite(base_out.TotalEHP),
 		results = results,
+		before = ring_mode and ring_stats(base_out) or nil,
+		characterLevel = ring_mode and tonumber(build.characterLevel) or nil,
 	}
 end
 
@@ -314,11 +379,9 @@ local function handle_trade_eval_items(params)
 		if not ok then error(res, 0) end
 		return res
 	end
-	local ok, res = pcall(function()
-		set_full_dps(build, auto_groups, true)
+	local ok, res = with_full_dps(build, auto_groups, function()
 		return eval_items(build, slot_name, params)
 	end)
-	set_full_dps(build, auto_groups, false)
 	collectgarbage("collect")
 	if not ok then error(res, 0) end
 	res.autoFullDps = true

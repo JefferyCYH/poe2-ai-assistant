@@ -258,8 +258,8 @@ export function createCliSecurableMarketPricer(
   realm: Trade2Realm,
   league: string,
   preResolvedPriceBook?: CxPriceBook | undefined,
+  session = createCliTrade2Session(ctx),
 ): CliSecurableMarketPricer {
-  const session = createCliTrade2Session(ctx);
   const collectedWarnings: string[] = [];
   const seenWarnings = new Set<string>();
   const pushWarning = (w: string): void => {

@@ -138,6 +138,7 @@ export {
 } from "./catalog/base_catalog.js";
 export type { InspectorSlugIndex } from "./catalog/data_store.js";
 export { CraftDataStore } from "./catalog/data_store.js";
+export { translateExactZhTarget } from "./catalog/target_aliases.js";
 
 // ============================================================================
 // Trilingual ItemDocument Clipboard Parser & Inspector (#12, #34-B1..B6)

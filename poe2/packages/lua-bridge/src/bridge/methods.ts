@@ -96,11 +96,16 @@ export type EngineMethodParams = {
     readonly maxScan: number;
     readonly stat?: string;
   };
+  trade_generate_query: {
+    readonly slotName: string;
+    readonly league?: string | undefined;
+  };
   trade_eval_items: {
     readonly slotName: string;
     readonly items: readonly { readonly id: string; readonly itemText: string }[];
     readonly stat?: string;
     readonly ehpWeight?: number;
+    readonly includeRingConstraints?: boolean;
   };
 
   // Passive tree

@@ -6,9 +6,10 @@ import { AppError, EXIT_CODES, echoText, ownValue, trimTrailingChars } from "@po
  * Pure isomorphic module (0 node:* imports).
  */
 
-import { REMOVED_LEVER_MESSAGES, ZH_TARGET_ALIASES } from "../catalog/base_catalog.js";
+import { REMOVED_LEVER_MESSAGES } from "../catalog/base_catalog.js";
 import type { CraftDataStore } from "../catalog/data_store.js";
 import { normKey } from "../catalog/slug_compiler.js";
+import { translateExactZhTarget, ZH_TARGET_ALIASES } from "../catalog/target_aliases.js";
 import { RemovedLeverError, UnknownTargetError } from "../rules/errors.js";
 import type { LeverEntry, ModEntry, TargetSpec } from "../types.js";
 import { rankTargetSuggestions } from "./math.js";
@@ -77,6 +78,13 @@ export function extractPrimaryRollBounds(statText: string): readonly [number, nu
 }
 
 export function translateZhTarget(query: string): string {
+  const exact = translateExactZhTarget(query);
+  if (exact !== undefined) return exact;
+  const tier = parseTargetTierQuery(query);
+  if (tier !== null) {
+    const translated = translateExactZhTarget(tier.rest);
+    if (translated !== undefined) return `T${tier.tier} ${translated}`;
+  }
   let out = query;
   for (const [zh, en] of SORTED_ZH_TARGET_ALIASES) {
     if (out.includes(zh)) {
